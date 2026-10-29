@@ -1,0 +1,236 @@
+# Kaizenly — Verified Behaviour Spec (from blockit 2.2.7)
+
+Source: full JADX decompile of `analysis/xapk/com.hypenet.focused.apk` (6,283 classes),
+cross-checked with REA on the shipped APK. No native code exists in the APK.
+Class names below are blockit's obfuscated names.
+
+Legend: **V** = verified by reading shipped code, **R** = verified with REA.
+
+---
+
+## 1. Session model
+
+| Behaviour | Evidence |
+|---|---|
+| A session is active iff `END_OF_LOCK_IN_MILLIS > now`. | V `j9.a.j()`, `a5.c.l()` |
+| Prefs file: `LOCK_MANAGER_PREFERENCES`. | V `a5.c(Context,21)` |
+| Session keys: `END_OF_LOCK_IN_MILLIS`, `SECONDS_TO_END`, `START_OF_LOCK_IN_MILLIS`, `LEG_END_IN_MILLIS`, `STATS_LOGGED_UNTIL`. | V `j9.a.t(int)`, `j9.a.s()` |
+| Start ignores a request while a session is live (`setEndOfLock` returns early). | V `j9.a.t(int)` |
+| Start sets `start = now`, `end = now + minutes`, `legEnd = end`, then stores `SECONDS_TO_END = round((end-now)/1000)`. | V `j9.a.t(int)` |
+| Routine-aware extension: if any routine is enabled AND parachute count ≥ 1, the end may be pushed to the end of the next routine window, capped at `now + 12h`. | V `j9.a.t(int)`, `j9.a.r(long,long)` |
+| Add time (`+seconds`) moves `END_OF_LOCK_IN_MILLIS` and `SECONDS_TO_END` forward. | V `j9.a.c(int)` |
+| Stats are flushed in whole minutes (max 1440) since `STATS_LOGGED_UNTIL`. | V `j9.a.d()` |
+| End of session: flush stats, set `STATS_LOGGED_UNTIL=0`, tell the stats layer, stop `LockService`, release wake lock. | V `j9.a.b()` |
+| Full reset (`q()`): cancel watchdog alarm (request 1003), open block screen, zero end/seconds and session keys. | V `j9.a.q()` |
+
+## 2. Bags and app selection
+
+| Behaviour | Evidence |
+|---|---|
+| 3 bags, index `active_bag` clamped 0..2. | V `d8.h.d()` |
+| **Free users can only use bag 0**; bags 1 and 2 require `is_ad_remove` (premium). | V `d8.h.d()` |
+| Bag list is stored under `whitelist_apps` (bag 0) / `whitelist_apps_<n>`, `#`-separated, padded to exactly 6 slots. | V `d8.h.u(int)` |
+| **Free plan allows the first 3 entries of the bag; premium (`bag_six_owned`) allows all 6.** | V `b7.a.b(String)` |
+| Match is exact/case-sensitive. | V `b7.a.b(String)` |
+
+## 3. Allow predicate (`LockManager.h()` → `b7.a.b()`)
+
+A package is allowed when any of the following is true:
+
+1. It is in the **essential whitelist** (`m8.c`).
+2. It is one of the first `bag_six_owned ? 6 : 3` bag entries.
+3. **Assistant aliasing**: the package belongs to a group whose *other* member is in the bag:
+   - `com.google.android.apps.bard` + the system assistant package
+     (`Settings.Secure "assistant"`, fallback `"voice_interaction_service"`, part before `/`).
+   - `com.google.ar.lens` + `com.google.android.googlequicksearchbox`.
+
+### Essential whitelist (`m8.c`) — verified order
+
+1. Kaizenly/blockit own package.
+2. Default SMS app: `MAIN` + `CATEGORY_APP_MESSAGING`, resolved with `MATCH_DEFAULT_ONLY`.
+3. Default dialer: `TelecomManager.getDefaultDialerPackage()`.
+4. Default camera: `IMAGE_CAPTURE`.
+5. Default input method: `Settings.Secure "default_input_method"`, part before `/`.
+6. **Every enabled IME** (`InputMethodManager.getEnabledInputMethodList()`).
+7. Default alarm app: `android.intent.action.SHOW_ALARMS`.
+8. Hardcoded: `com.android.incallui`, `com.samsung.android.incallui`, `com.android.phone`.
+9. All activities returned by `queryIntentActivities` **and** `resolveActivity` for:
+   `DIAL`, `DIAL tel:123`, `VIEW tel:123`, `MAIN`+`APP_CONTACTS`.
+10. Hardcoded: `com.android.server.telecom`, `com.android.dialer`, `com.google.android.dialer`,
+    `com.android.contacts`, `com.miui.contacts`, `com.samsung.android.dialer`,
+    `com.samsung.android.contacts`, `com.oneplus.dialer`, `com.coloros.contacts`,
+    `com.oppo.contacts`, `com.vivo.contacts`, `com.hihonor.contacts`, `com.huawei.contacts`.
+
+Notably **not** in the essential list: launcher, Settings, SystemUI, `android`.
+Those are handled by the accessibility engine's separate guards.
+
+## 4. Block screen
+
+| Behaviour | Evidence |
+|---|---|
+| The block screen is the app's own **HomeActivity**, not a full-screen overlay. | V `j9.a.p()` |
+| It is launched with flags `872480768` = `NEW_TASK | SINGLE_TOP | CLEAR_TOP | NO_ANIMATION`. | V `j9.a.p()` |
+| The floating pill is a separate `WindowManager` overlay (`Settings.canDrawOverlays`). | V `j9.a.a(h)`, `j9.e/h` |
+| Bounce procedure: if not launcher and overlay permission is missing → `GLOBAL_ACTION_HOME` first and log `overlay_lost_in_session`; then open HomeActivity; re-check after 700 ms. | V `BlockAccessibilityService.b(a,String)` |
+| Home press during a session therefore lands on the block screen, not the launcher. | V `b()` + `u()` |
+
+## 5. Accessibility enforcement (`it.mirko.system.BlockAccessibilityService`)
+
+Config: `typeWindowStateChanged|typeWindowsChanged`, `flagDefault|flagRetrieveInteractiveWindows`,
+`canRetrieveWindowContent=true`, `notificationTimeout=100`.
+
+### 5.1 Helpers
+
+| Helper | Meaning | Evidence |
+|---|---|---|
+| `B(pkg)` | null, own package, `android`, `com.android.systemui` → ignore | V |
+| `A(pkg)` | DocumentsUI / PhotoPicker / media module / Downloads UI **and system app** → allow | V |
+| `y(pkg)` | system app: `ApplicationInfo.flags & 129 != 0` | V |
+| `o(pkg)` | Settings-ish: resolved Settings app, uninstaller, `*settings*`, `*installer*`, Play Store, MIUI security center, Samsung `lool`/`sm_cn` | V |
+| `u(pkg)` | launcher (HOME resolve) | V |
+| `s(pkg)` | IME: enabled + all installed + default IME (cached 60 s) | V |
+| `m(pkg,cls)` | keyguard / confirm-credential / biometric / Iris / face unlock / Samsung security / app-lock packages (system apps only) | V |
+| `k(pkg,cls)` | resolver / chooser / xspace / dual-app packages (system apps only) | V |
+| `n(cls)` | class contains `customtab` | V |
+| `p(pkg,cls)` | class or package contains `emergency` and package is a system app | V |
+| `l(z)` | auth prompt on screen: walks focused window nodes (≤5 deep) for view-ids containing biometric/fingerprint/credential/`auth_`/`_auth`/`confirm_device`/`fod_`/`udfps`/`finger`/`fp_`/`_fp`/face/iris/lock pattern/password/pin entry. Cached 300 ms (fast) / 1500 ms (slow). | V |
+| `h(lock)` | focused application window belongs to an allowed app → do not bounce (it is a panel over an allowed app) | V |
+| `I(lock,pkg)` | a system surface is displayed while an allowed app window is still present → do not bounce | V |
+| `j(pkg)` | system surface right after returning from the bag: ≤15 s since allowed app foreground, package is a system app and not Settings-ish → hold back | V |
+| `M(event)` | window type of the event's window | V |
+
+### 5.2 `TYPE_WINDOWS_CHANGED` (0x400000)
+
+1. If session active, keyguard not locked, IME not visible, and ≥400 ms since last attempt →
+   `GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE` (API 31+) / `GLOBAL_ACTION_BACK`.
+2. `enforceNoFloatingWindows()` (throttled ≥1200 ms):
+   - walk application windows; ignore own/system/SystemUI; skip allowed apps and IMEs;
+   - compute window bounds vs. screen: PiP, or min side < 85 % / max side < 60 % of screen = floating;
+   - if the focused window is still an allowed app → treat as a panel, skip;
+   - if an auth prompt is visible → skip;
+   - otherwise try `ACTION_DISMISS` on the node tree (≤30 nodes); if impossible →
+     open block screen + `GLOBAL_ACTION_LOCK_SCREEN`.
+   - counter: floating window + at least one other app window, twice within >5 s →
+     block screen + lock screen.
+3. Track the IME top edge (used by the pill).
+
+### 5.3 `TYPE_WINDOW_STATE_CHANGED`
+
+1. Power menu: class contains `globalaction|actionsdialog|powermenu|power_menu|poweroff|powerdialog|shutdown|rebootdialog`,
+   or the window title equals a localized power-menu string → close it (`GLOBAL_ACTION_BACK`,
+   repeated at 150/400/800 ms).
+2. `com.android.systemui` → `enforceShadeClosed()` + `enforceNoRecents()`; return.
+3. IME package → return.
+4. Own package → return (pill update).
+5. `B(pkg)` → return.
+6. GMS/GSF: sign-in/credential classes and system-app check; Play billing classes
+   (`billing|acquire|uibuilderhost|purchase`) and system app → exempt for 4 minutes.
+7. `com.android.vending` → purchase-flow window logic, otherwise normal.
+8. Normal:
+   - `m(pkg,cls)` keyguard/auth surface → return
+   - `A(pkg)` DocumentsUI → return
+   - `p(pkg,cls)` emergency → return
+   - `k(pkg,cls)` resolver → return
+   - `n(cls)` custom tab → return
+   - `lock.h(pkg)` allowed app → remember allowed-foreground time, update pill, return
+   - event window type == IME → register keyboard, return
+   - `h(lock)` focused window still allowed → re-check in 900 ms, return
+   - `j(pkg)` post-bag grace → return
+   - `l(true)` auth prompt → remember and return
+   - `I(lock,pkg)` system surface over allowed app → return
+   - keyguard locked → return
+   - otherwise → clear pill, **bounce**.
+
+### 5.4 `enforceShadeClosed()`
+
+During a session, if keyguard is not locked, IME is not visible, no auth prompt and no
+recently-opened allowed app: `GLOBAL_ACTION_BACK` (or dismiss-shade on API 31+).
+On a locked screen it instead closes task-manager / FGS-manager dialogs.
+
+### 5.5 `enforceNoRecents()`
+
+If class contains `recent|overview|taskview|taskswitcher|multiwindow|multitask|splitscreen|freeform|smallwindow`,
+or the event's window is a fullscreen SystemUI application window, while a session is active,
+not keyguard/biometric/emergency, and the event comes from the active/focused window →
+bounce to the block screen.
+
+## 6. Guardian / fallback enforcer (`j9.a.o()`)
+
+Runs from the 1-second ticker of `LockService`.
+
+1. If the accessibility service is connected (`BlockAccessibilityService.w()`), nothing to do.
+2. If not connected and session active:
+   - find the foreground package via `UsageStatsManager.queryEvents(now-1000, now+1000)`
+     taking the last `ACTIVITY_RESUMED` (event type 1);
+   - if it is not allowed → open block screen; if the session is still active and the app is
+     not launcher/Settings-ish → force lock (`performGlobalAction(8)` via a11y if alive,
+     else `DevicePolicyManager.lockNow()`).
+3. Call-mode exemption: `AudioManager.mode` 1/2/3 (ringing/in-call) → do not re-propose.
+4. `protection_broke` is set after N consecutive failures (`N` depends on overlay/accessibility
+   state; 1/2/5 in the three branches). Lock screen is shown every 3rd threshold tick.
+5. Revokes an outstanding settings pass as soon as the guardian is back
+   (`SETTINGS_PASS_UNTIL = 0`).
+
+## 7. Settings pass (`j9.a.g()`, `k()`, `s()`)
+
+- Only when a session is active.
+- Valid pass: `SETTINGS_PASS_FOR == sessionStart` and `now < SETTINGS_PASS_UNTIL`.
+- Otherwise at most **3 passes per session**, each valid for **60 s**:
+  `count = 4 - remaining`, `until = now + 60_000`, `for = sessionStart`.
+- Used by the "guardian down" dialog to let the user reopen Accessibility settings.
+- When the guardian reconnects the pass is cleared.
+
+## 8. Watchdog (`it.mirko.timer.LockWatchdogReceiver`)
+
+- One-shot `AlarmManager` alarm with request code **1003**, re-armed every **15 s** while a
+  session is active (`setExactAndAllowWhileIdle` / `setAndAllowWhileIdle` fallbacks).
+- On receive: if session active → restart `LockService` (foreground, `systemExempted`),
+  re-arm the alarm.
+- Cancelled when the session ends.
+
+## 9. Processes and services
+
+| Component | Behaviour |
+|---|---|
+| `LockService` | foreground service, `foregroundServiceType="systemExempted"`, 1 s ticker, wake lock, countdown notification, pill overlay |
+| `BlockAccessibilityService` | enforcement engine above; `onServiceConnected` stores a weak static reference |
+| `BootCompletedReceiver` | listens `USER_PRESENT`, `BOOT_COMPLETED`, `USER_UNLOCKED`, `LOCKED_BOOT_COMPLETED`, `QUICKBOOT_POWERON`, `REBOOT`, `TIME_SET`, `TIMEZONE_CHANGED`, `MY_PACKAGE_REPLACED`; restores session + routines |
+| `ActiveAdminBroadcast` (`AdminReceiver`) | device admin, `force-lock` policy only |
+| `AutoSessionReceiver` / `RoutinePreAlertReceiver` | routine start + pre-alert |
+| `LockWatchdogReceiver` | 15 s watchdog |
+
+## 10. Premium
+
+- Premium local flag: `is_ad_remove` (Play product `remove_ads`).
+- `bag_six_owned` (product `addon`/`bag_six`) unlocks slots 4–6 of a bag.
+- `sounds_owned` (product `sounds_pack`).
+- Parachutes: `parachute_x1/x3/x10`, count protected by an HMAC signature
+  (`parachute_count` + `parachute_sig`), default 1 when an e-mail is set.
+- Free max session length 180 min, premium 720 min (enforced by the duration wheel).
+- Free users are pinned to bag 0.
+
+## 11. Known deviations for Kaizenly v1 (documented)
+
+| Area | blockit | Kaizenly v1 |
+|---|---|---|
+| Package names / class names | `com.hypenet.focused`, `it.mirko.*` | own code, `com.kaizenly.app` |
+| Branding, strings, artwork | blockit | original Kaizenly branding |
+| Settings pass clearing | cleared on guardian reconnect | same |
+| Firebase / analytics / Play Integrity | present | omitted (no backend) |
+| Pill visuals | blockit's pill | original pill |
+
+Everything in sections 1–8 is implemented 1:1 in behaviour.
+
+## 12. Verified sound + extend details (source-cited)
+
+| Rule | Source | Kaizenly |
+|---|---|---|
+| Pager order/labels | `HomeActivity.e2()` 4551: rain, wind(=WAVES), noise, city | same order, `Soundscape` 0..3 |
+| Never auto-plays | sound starts only in `HomeActivity.u2(int)` (7221) | `prefs.soundOn` false until user picks |
+| Sound turned off on reset/finish | `session_sound_on = false` (1240) + `c.b().h()` | `LockManager.start/finish` set `soundOn=false` + `Soundscape.stop()` |
+| Non-premium can only pick index 0 | `S0(i3)` = `i3 >= 1 && !premium` | gate `soundsOwned`/`premium` in sound card |
+| +15 segments | `L2()` 2465: `O1/15` filled of 4, filled `colorPrimaryContainer`, empty `-12962512` (#3A3530) | same colors |
+| +15 progress tint | `d9.k` case 1 / `z8.w1`: card `#1E1C1A` -> `colorPrimaryContainer` | same |
+| +15 hold | 3000 ms press, 12 ticks, adds 15 min, cap `extendedMinutes < 60` | same |
+| +15 short tap (<160 ms) | orange `HOLD` label, scale 0.4 -> 1 overshoot 3.0f, revert ~1.5 s | same |
+

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kaizenly</string>
+    <string name="app_tagline">Thoda behtar, har din.</string>
+
+    <string name="accessibility_service_label">Kaizenly Guardian</string>
+    <string name="accessibility_service_description">Kaizenly uses accessibility to keep the apps you blocked from opening during a focus session. It reads the package name of the app in the foreground, and when that app is not in your allowed list it brings the Kaizenly session screen back to the front. It also closes the notification shade and recent-apps screen during a session. Kaizenly does not read what you type, does not collect personal data, and never sends accessibility data off your device.</string>
+
+    <string name="device_admin_label">Kaizenly lock fallback</string>
+    <string name="device_admin_description">When the accessibility guardian is unavailable, Kaizenly can turn the screen off to keep the block in place.</string>
+
+    <string name="notif_channel_session">Focus session</string>
+    <string name="notif_channel_session_desc">Ongoing countdown while a session is running.</string>
+    <string name="notif_session_title">Kaizenly session active</string>
+    <string name="notif_session_text">%1$s remaining · tap to open</string>
+
+    <string name="notif_channel_routine">Routine reminders</string>
+    <string name="notif_pre_title">Routine thodi der me</string>
+    <string name="notif_pre_text">Bag %1$d ka routine 5 minute me shuru hoga.</string>
+    <string name="notif_channel_streak">Streak reminders</string>
+    <string name="notif_channel_streak_desc">An evening nudge if today has no session yet.</string>
+    <string name="notif_streak_title">Time to build</string>
+    <string name="notif_streak_text">Five minutes of session lay today\'s block.</string>
+</resources>

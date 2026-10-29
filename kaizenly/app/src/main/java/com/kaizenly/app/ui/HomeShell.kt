@@ -1,0 +1,374 @@
+package com.kaizenly.app.ui
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.kaizenly.app.core.Prefs
+import com.kaizenly.app.data.SessionRepository
+import com.kaizenly.app.ui.components.BagGlyph
+import com.kaizenly.app.ui.components.ChuteToken
+import com.kaizenly.app.ui.components.GridGlyph
+import com.kaizenly.app.ui.components.KaizenHaptics
+import com.kaizenly.app.ui.components.PixelWordmark
+import com.kaizenly.app.ui.components.ProfileGlyph
+import com.kaizenly.app.ui.components.StatsGlyph
+import com.kaizenly.app.ui.components.TimerGlyph
+import com.kaizenly.app.ui.components.rememberKaizenHaptics
+import com.kaizenly.app.ui.screens.BagsScreen
+import com.kaizenly.app.ui.screens.RoutinesScreen
+import com.kaizenly.app.ui.screens.SessionScreen
+import com.kaizenly.app.ui.screens.StatsScreen
+import com.kaizenly.app.ui.theme.LocalKaizenColors
+import com.kaizenly.app.ui.theme.LocalKaizenHaptics
+import kotlinx.coroutines.launch
+
+@Composable
+fun HomeShell(
+    prefs: Prefs,
+    revision: Int,
+    onRevision: () -> Unit,
+    onOpenProfile: () -> Unit,
+    onOpenPremium: () -> Unit,
+    onNeedPermission: () -> Unit,
+    onStartSession: (Int) -> Unit,
+    onBuyParachutes: (Int, Int) -> Unit,
+    onRoutineChanged: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = LocalKaizenColors.current
+    val context = LocalContext.current
+    val haptics = rememberKaizenHaptics()
+    val hapticsEnabled = LocalKaizenHaptics.current
+    val scope = rememberCoroutineScope()
+
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val pager = rememberPagerState(initialPage = 0) { 4 }
+    LaunchedEffect(pager.currentPage) { tab = pager.currentPage }
+
+    var streak by remember { mutableIntStateOf(0) }
+    LaunchedEffect(revision, prefs.sessionStartAt) {
+        val repo = SessionRepository(context)
+        streak = repo.currentStreak()
+    }
+
+    var minutes by rememberSaveable { mutableIntStateOf(45) }
+    var customEditor by rememberSaveable { mutableStateOf(false) }
+    var pendingStart by remember { mutableStateOf<Int?>(null) }
+
+    Column(modifier.fillMaxSize().background(c.background)) {
+        TopBar(
+            streak = streak,
+            parachutes = prefs.parachutes,
+            onStreak = {
+                if (hapticsEnabled) haptics.tap()
+                scope.launch { pager.animateScrollToPage(3) }
+            },
+            onSupply = {
+                if (hapticsEnabled) haptics.tap()
+                scope.launch { pager.animateScrollToPage(1) }
+            },
+            onProfile = {
+                if (hapticsEnabled) haptics.tap()
+                onOpenProfile()
+            }
+        )
+
+        HorizontalPager(
+            state = pager,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            beyondViewportPageCount = 1
+        ) { page ->
+            when (page) {
+                0 -> SessionScreen(
+                    minutes = minutes,
+                    onMinutesChange = { minutes = it; customEditor = false },
+                    customEditor = customEditor,
+                    onOpenCustom = {
+                        if (prefs.premium) {
+                            // `s.java` case 12: wheel jumps to max(180, 720) and the
+                            // wheel range becomes 180..720; there is no separate screen.
+                            minutes = 720
+                            customEditor = true
+                        } else {
+                            onOpenPremium()
+                        }
+                    },
+                    premium = prefs.premium,
+                    accessibilityReady = com.kaizenly.app.core.Permissions.isAccessibilityEnabled(
+                        context,
+                        com.kaizenly.app.engine.BlockAccessibilityService::class.java
+                    ),
+                    onNeedPermission = onNeedPermission,
+                    onStart = {
+                        if (minutes > 180 && prefs.parachutes < 1) {
+                            pendingStart = minutes
+                        } else {
+                            onStartSession(minutes)
+                        }
+                    }
+                )
+
+                1 -> BagsScreen(
+                    prefs = prefs,
+                    revision = revision,
+                    onRevision = onRevision,
+                    onOpenPremium = onOpenPremium,
+                    onBuyParachutes = onBuyParachutes
+                )
+
+                2 -> RoutinesScreen(
+                    prefs = prefs,
+                    revision = revision,
+                    onRevision = onRevision,
+                    onOpenPremium = onOpenPremium,
+                    onOpenBags = { scope.launch { pager.animateScrollToPage(1) } },
+                    haptics = haptics
+                )
+
+                3 -> StatsScreen(
+                    prefs = prefs,
+                    revision = revision,
+                    haptics = haptics
+                )
+            }
+        }
+
+        BottomNav(tab = tab) { index ->
+            if (hapticsEnabled) haptics.tap()
+            scope.launch { pager.animateScrollToPage(index) }
+        }
+    }
+
+    pendingStart?.let { value ->
+        AlertDialog(
+            onDismissRequest = { pendingStart = null },
+            containerColor = c.sheet,
+            titleContentColor = c.cream,
+            textContentColor = c.creamVariant,
+            title = { Text("Parachute required") },
+            text = {
+                Text(
+                    "Sessions longer than 3 hours need at least one parachute on board. " +
+                        "Get one from the Bag tab, or shorten the session."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingStart = null
+                    scope.launch { pager.animateScrollToPage(1) }
+                }) { Text("Open the bag", color = c.accent) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingStart = null }) {
+                    Text("Not now", color = c.creamVariant)
+                }
+            }
+        )
+    }
+}
+
+// ------------------------------------------------------------------ top bar
+
+@Composable
+private fun TopBar(
+    streak: Int,
+    parachutes: Int,
+    onStreak: () -> Unit,
+    onSupply: () -> Unit,
+    onProfile: () -> Unit,
+) {
+    val c = LocalKaizenColors.current
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .height(60.dp)
+            .padding(horizontal = 12.dp)
+    ) {
+        Row(
+            Modifier
+                .align(Alignment.CenterStart)
+                .height(40.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(c.surfaceBright)
+                .clickable { onStreak() }
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier
+                    .size(10.dp)
+                    .clip(RoundedCornerShape(1.5.dp))
+                    .background(c.cream.copy(alpha = 0.6f))
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                streak.toString(),
+                color = c.cream,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        PixelWordmark(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .width(124.dp),
+            height = 20.dp,
+            color = c.cream,
+            accent = c.accent,
+            letterGapCells = 0.9f
+        )
+
+        Row(
+            Modifier
+                .align(Alignment.CenterEnd)
+                .height(40.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(c.surfaceBright),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                Modifier
+                    .height(40.dp)
+                    .clickable { onSupply() }
+                    .padding(start = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ChuteToken(
+                    modifier = Modifier.size(24.dp),
+                    background = c.cream,
+                    glyph = c.surfaceBright
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    parachutes.toString(),
+                    color = c.cream,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Spacer(Modifier.width(6.dp))
+            Box(
+                Modifier
+                    .width(1.dp)
+                    .height(18.dp)
+                    .background(c.cream.copy(alpha = 0.35f))
+            )
+            Spacer(Modifier.width(3.dp))
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clickable { onProfile() },
+                contentAlignment = Alignment.Center
+            ) {
+                ProfileGlyph(
+                    modifier = Modifier.size(34.dp),
+                    background = c.cream,
+                    color = c.background
+                )
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ bottom nav
+
+@Composable
+private fun BottomNav(tab: Int, onSelect: (Int) -> Unit) {
+    val c = LocalKaizenColors.current
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(top = 4.dp, bottom = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            Modifier
+                .width(224.dp)
+                .height(64.dp)
+                .clip(RoundedCornerShape(32.dp))
+                .background(c.navBackground),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            for (index in 0 until 4) {
+                val selected = tab == index
+                val pill by animateFloatAsState(if (selected) 1f else 0f, tween(220), label = "navPill")
+                val tint by animateColorAsState(
+                    if (selected) c.onSelectedPill else c.peach,
+                    tween(220),
+                    label = "navTint"
+                )
+                Box(
+                    Modifier
+                        .width(56.dp)
+                        .height(64.dp)
+                        .clickable { onSelect(index) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        Modifier
+                            .width(56.dp)
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(c.selectedPill.copy(alpha = pill))
+                    )
+                    NavGlyph(index, tint, c.accent.copy(alpha = 0.95f), selected)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NavGlyph(index: Int, color: Color, accent: Color, selected: Boolean) {
+    val scale by animateFloatAsState(if (selected) 1f else 0.9f, tween(220), label = "navGlyph")
+    val m = Modifier.size(24.dp).scale(scale)
+    when (index) {
+        0 -> TimerGlyph(m, color)
+        1 -> BagGlyph(m, color, if (selected) color else accent)
+        2 -> GridGlyph(m, color, if (selected) color else accent)
+        else -> StatsGlyph(m, color, if (selected) color else accent)
+    }
+}

@@ -1,0 +1,21 @@
+# Gradle / Android build output
+.gradle/
+build/
+kaizenly/.gradle/
+kaizenly/build/
+kaizenly/app/build/
+local.properties
+*.iml
+.idea/
+captures/
+.kotlin/
+
+# Reverse-engineering workspace (not source of the app)
+analysis/
+*.xapk
+*.apk
+!kaizenly/app/release/*.apk
+
+# OS noise
+Thumbs.db
+.DS_Store

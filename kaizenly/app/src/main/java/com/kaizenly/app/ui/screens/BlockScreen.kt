@@ -1,0 +1,1077 @@
+﻿package com.kaizenly.app.ui.screens
+
+import android.os.SystemClock
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.kaizenly.app.core.Prefs
+import com.kaizenly.app.data.SessionRepository
+import com.kaizenly.app.engine.LockManager
+import com.kaizenly.app.engine.LockState
+import com.kaizenly.app.engine.Soundscape
+import com.kaizenly.app.ui.components.BagGlyph
+import com.kaizenly.app.ui.components.BlockCard
+import com.kaizenly.app.ui.components.ParachuteGlyph
+import com.kaizenly.app.ui.components.PixelWordmark
+import com.kaizenly.app.ui.components.rememberKaizenHaptics
+import com.kaizenly.app.ui.graphics.AppIconLoader
+import com.kaizenly.app.ui.theme.LocalKaizenColors
+import com.kaizenly.app.ui.theme.LocalKaizenHaptics
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Date
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+// Verified blockit block-mode constants (`_include_session2.xml`, HomeActivity block state).
+private val BlockCardColor = Color(0xFF1E1C1A)
+private val BlockLabelColor = Color(0xFF6E6862)
+private val BlockSegmentEmpty = Color(0xFF3A3530)
+private val BlockBarSurface = Color(0xFF2E2A26)
+private val BlockBarPhone = Color(0xFF332A27)
+private val BlockHandleCream = Color(0xFFF3F3F3)
+// _slide_to_start.xml slideHint: @color/colorOnSurfaceVariant of the (always dark) block screen.
+private val BlockHintColor = Color(0xFFFAE4D3)
+
+// a9.a path interpolators.
+private val EaseA = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+private val EaseFast = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+private val EaseIn = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
+
+// Rough stand-ins for android OvershootInterpolator(2.5f) / (3.0f).
+private val Overshoot25 = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
+private val Overshoot30 = CubicBezierEasing(0.30f, 1.72f, 0.56f, 1f)
+
+private val SoundLabels = listOf("RAIN", "WAVES", "WHITE NOISE", "CITY")
+
+/**
+ * The screen shown while a session runs. Rebuilt from the live `blockMiddle`
+ * state: black canvas, the HH:MM glass, SEC / ENDS / parachutes on the left,
+ * the hold-to-extend +15 card and the sound pager on the right, the reversed
+ * slide-to-exit footer (`SlideToStart.o(boolean)`) and the block bottom bar.
+ */
+@Composable
+fun BlockSessionScreen(
+    state: LockState,
+    now: Long,
+    prefs: Prefs,
+    onStopWithParachute: () -> Unit,
+    onNeedParachute: () -> Unit,
+    onExtend: (Int) -> Unit,
+) {
+    val c = LocalKaizenColors.current
+    val haptics = rememberKaizenHaptics()
+    val hapticsEnabled = LocalKaizenHaptics.current
+    val context = LocalContext.current
+
+    val remaining = state.remainingSeconds(now)
+    val hours = (remaining / 3600).toInt().coerceAtMost(99)
+    val minutes = ((remaining % 3600) / 60).toInt()
+    val seconds = (remaining % 60).toInt()
+
+    var extended by remember { mutableIntStateOf(prefs.extendedMinutes) }
+    var soundsLocked by remember { mutableStateOf(false) }
+    var parachuteInfo by remember { mutableStateOf(false) }
+
+    // Sound never auto-starts: `session_sound_on` gates playback (SPEC Â§12).
+    DisposableEffect(Unit) {
+        if (prefs.soundOn) Soundscape.play(context, prefs.soundIndex)
+        onDispose { Soundscape.stop() }
+    }
+
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+    ) {
+        val width = maxWidth
+        // SquareContainer(0.86) minus the 12 dp blockMiddle inset (HomeActivity D0).
+        val gridHeight = (width * 0.86f) - 12.dp
+        // C0(int, int): fO0 = width - 38 dp; left = max(0.4f, min(gridHeight - 108 dp, 0.6f)).
+        val inner = width - 38.dp
+        val leftWidth = (inner * 0.4f)
+            .coerceAtLeast((gridHeight - 108.dp).coerceAtMost(inner * 0.6f))
+
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            // Toolbar wordmark: ink centre 202 px, glass top 335 px (1080x2400, 480 dpi).
+            Spacer(Modifier.height(22.dp))
+            PixelWordmark(
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .width(114.dp),
+                height = 20.dp,
+                color = Color.White,
+                accent = Color.White,
+                letterGapCells = 0.9f
+            )
+            Spacer(Modifier.height(18.dp))
+
+            // `screen`: weight 1, glass margins 16 top / 12 bottom / 12 sides.
+            TimerGlass(
+                hours = hours,
+                minutes = minutes,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 12.dp)
+            )
+            // glass_content_gap
+            Spacer(Modifier.height(12.dp))
+
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(gridHeight)
+                    .padding(horizontal = 12.dp)
+            ) {
+                Column(Modifier.width(leftWidth).fillMaxHeight()) {
+                    BlockCard(
+                        Modifier.fillMaxWidth().height(leftWidth),
+                        color = BlockCardColor,
+                        radius = 24.dp
+                    ) {
+                        SecContent(seconds = seconds)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Column(Modifier.fillMaxWidth().weight(1f)) {
+                        BlockCard(Modifier.fillMaxWidth().weight(1f), color = BlockCardColor, radius = 24.dp) {
+                            EndsContent(endAt = state.endAt)
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        BlockCard(
+                            Modifier.fillMaxWidth().weight(1f),
+                            color = if (prefs.parachutes > 0) BlockCardColor else Color(0x591E1C1A),
+                            radius = 24.dp
+                        ) {
+                            ChuteContent(count = prefs.parachutes)
+                        }
+                    }
+                }
+
+                Spacer(Modifier.width(6.dp))
+
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    ExtendCard(                        extendedMinutes = extended,
+                        parachutes = prefs.parachutes,
+                        onComplete = {
+                            if (extended >= 60) return@ExtendCard
+                            extended += 15
+                            prefs.extendedMinutes = extended
+                            onExtend(15)
+                        },
+                        onReject = { onNeedParachute() },
+                        modifier = Modifier.fillMaxWidth().height(leftWidth)
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    SoundCard(
+                        prefs = prefs,
+                        onLocked = { soundsLocked = true },
+                        modifier = Modifier.fillMaxWidth().weight(1f)
+                    )
+                }
+            }
+
+            // sessionSlack on this device (2 px) + the 12 dp blockMiddle inset.
+            Spacer(Modifier.height(12.67.dp))
+            SlideToExit(
+                enabled = prefs.parachutes > 0,
+                onShake = { parachuteInfo = true },
+                onComplete = {
+                    if (prefs.parachutes <= 0) {
+                        parachuteInfo = true
+                    } else {
+                        LockManager.stop(completed = false, parachute = true)
+                        if (prefs.consumeParachute()) onStopWithParachute() else onNeedParachute()
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(72.dp)
+                    .padding(horizontal = 12.dp)
+            )
+            Spacer(Modifier.height(12.dp))
+
+            BlockBar(prefs = prefs)
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+
+    if (parachuteInfo) {
+        AlertDialog(
+            onDismissRequest = { parachuteInfo = false },
+            containerColor = c.sheet,
+            titleContentColor = c.cream,
+            textContentColor = c.creamVariant,
+            title = { Text("No parachutes aboard") },
+            text = {
+                Text(
+                    "The parachute is the only way out of a block. You have " +
+                        "${prefs.parachutes} â€” keep one aboard before you slide."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { parachuteInfo = false }) {
+                    Text("Got it", color = c.accent)
+                }
+            }
+        )
+    }
+
+    if (soundsLocked) {
+        AlertDialog(
+            onDismissRequest = { soundsLocked = false },
+            containerColor = c.sheet,
+            titleContentColor = c.cream,
+            textContentColor = c.creamVariant,
+            title = { Text("The sounds") },
+            text = {
+                Text(
+                    "Rain is free for everyone. Waves, white noise and the distant city " +
+                        "come with the sounds add-on."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { soundsLocked = false }) {
+                    Text("Got it", color = c.accent)
+                }
+            }
+        )
+    }
+}
+
+// ------------------------------------------------------------------ glass
+
+@Composable
+private fun TimerGlass(hours: Int, minutes: Int, modifier: Modifier = Modifier) {
+    val density = LocalDensity.current
+    val tile = 15.dp
+    val tilePx = with(density) { tile.toPx() }
+    Box(modifier.clip(RoundedCornerShape(24.dp)).background(BlockCardColor)) {
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 24.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.width(tile * 7).height(tile * 5)) {
+                TileDigits(
+                    text = "%02d".format(hours),
+                    color = Color.White,
+                    maxTilePx = tilePx,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            Spacer(Modifier.width(tile))
+            Box(
+                Modifier
+                    .width(tile * 9)
+                    .height(tile * 5)
+                    // timerSeparator + minuteLeft/Right carry android:alpha="0.7"; the alpha
+                    // has to sit on the group, otherwise every tile edge shows a seam.
+                    .alpha(0.7f)
+            ) {
+                TileDigits(
+                    text = ":%02d".format(minutes),
+                    color = Color.White,
+                    maxTilePx = tilePx,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SecContent(seconds: Int) {
+    val density = LocalDensity.current
+    val tile = 16.dp
+    val tilePx = with(density) { tile.toPx() }
+    Column(
+        Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(tile * 3).height(tile * 5)) {
+                TileDigits(
+                    text = "%d".format(seconds / 10),
+                    color = Color.White,
+                    maxTilePx = tilePx,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            Spacer(Modifier.width(6.dp))
+            Box(Modifier.width(tile * 3).height(tile * 5)) {
+                TileDigits(
+                    text = "%d".format(seconds % 10),
+                    color = Color.White,
+                    maxTilePx = tilePx,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "SEC",
+            color = BlockLabelColor,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 2.8.sp
+        )
+    }
+}
+
+@Composable
+private fun EndsContent(endAt: Long) {
+    val context = LocalContext.current
+    // HomeActivity.K2(): DateFormat.getTimeFormat(this) on the end time rounded to the minute.
+    val label = remember(endAt) {
+        val rounded = (Math.round(endAt / 60000.0) * 60000L)
+        android.text.format.DateFormat.getTimeFormat(context).format(Date(rounded))
+    }
+    Box(Modifier.fillMaxSize().padding(6.dp), contentAlignment = Alignment.Center) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "ENDS",
+                color = BlockLabelColor,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.45.sp,
+                maxLines = 1
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                label,
+                color = Color.White,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChuteContent(count: Int) {
+    val has = count > 0
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .then(if (has) Modifier else Modifier.alpha(0.4f)),
+                contentAlignment = Alignment.Center
+            ) {
+                ParachuteGlyph(
+                    Modifier.size(22.dp).rotate(-25f),
+                    BlockCardColor
+                )
+            }
+            Spacer(Modifier.width(6.dp))
+            Text(
+                count.toString(),
+                color = Color.White,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = if (has) Modifier else Modifier.alpha(0.4f)
+            )
+        }
+    }
+}
+
+// ------------------------------------------------------------------ +15 hold
+
+/**
+ * Verified `d9.k` case 1 + `z8.w1` + `z8.x`: a 3000 ms hold tints the card from
+ * #1E1C1A to the accent, ticks 12 times, then adds 15 minutes (max 60) and
+ * flashes the digits white -> accent -> white over 560 ms. A tap shorter than
+ * 160 ms flashes the "HOLD" hint instead.
+ */
+@Composable
+private fun ExtendCard(
+    extendedMinutes: Int,
+    parachutes: Int,
+    onComplete: () -> Unit,
+    onReject: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = LocalKaizenColors.current
+    val haptics = rememberKaizenHaptics()
+    val hapticsEnabled = LocalKaizenHaptics.current
+    val scope = rememberCoroutineScope()
+
+    val tint = remember { Animatable(0f) }
+    val scale = remember { Animatable(1f) }
+    val labelScale = remember { Animatable(1f) }
+    val flash = remember { Animatable(0f) }
+    var holding by remember { mutableStateOf(false) }
+    var holdStart by remember { mutableLongStateOf(0L) }
+    var holdTicks by remember { mutableIntStateOf(0) }
+    var showHold by remember { mutableStateOf(false) }
+
+    val canHold = extendedMinutes < 60 && parachutes > 0
+    val accent = c.accentDeep
+
+    // 3000 ms progress loop, exactly `(uptime - start) / 3000`.
+    LaunchedEffect(holding) {
+        if (!holding) return@LaunchedEffect
+        val start = holdStart
+        run loop@{
+            while (true) {
+                val f = ((SystemClock.uptimeMillis() - start) / 3000f).coerceIn(0f, 1f)
+                tint.snapTo(f)
+                val ticks = (12f * f).toInt()
+                if (ticks != holdTicks) {
+                    holdTicks = ticks
+                    if (hapticsEnabled) haptics.tick()
+                }
+                if (f >= 1f) {
+                    if (hapticsEnabled) haptics.success()
+                    onComplete()
+                    // digits flash: white -> accent -> white over 560 ms
+                    scope.launch {
+                        flash.animateTo(
+                            1f,
+                            tween(560, easing = androidx.compose.animation.core.LinearEasing)
+                        )
+                        flash.snapTo(0f)
+                    }
+                    scope.launch {
+                        tint.animateTo(0f, tween(200, easing = EaseA))
+                        scale.animateTo(1f, tween(220, easing = Overshoot25))
+                    }
+                    holding = false
+                    return@loop
+                }
+                withFrameNanos { }
+            }
+        }
+    }
+
+    // "HOLD" hint reverts after 1.5 s: scale to 0.4, text back to "min", 1.0 again.
+    LaunchedEffect(showHold) {
+        if (!showHold) return@LaunchedEffect
+        labelScale.snapTo(0.4f)
+        labelScale.animateTo(1f, tween(260, easing = Overshoot25))
+        delay(1500)
+        labelScale.animateTo(0.4f, tween(180, easing = EaseIn))
+        showHold = false
+        labelScale.animateTo(1f, tween(260, easing = Overshoot25))
+    }
+
+    val press = Modifier.pointerInput(canHold) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            if (!canHold) {
+                if (hapticsEnabled) haptics.heavy()
+                onReject()
+                // wait for the finger to lift so we do not fire twice
+                while (true) {
+                    val event = awaitPointerEvent()
+                    if (event.changes.none { it.pressed }) break
+                }
+                return@awaitEachGesture
+            }
+            holdTicks = 0
+            holdStart = SystemClock.uptimeMillis()
+            holding = true
+            scope.launch { scale.animateTo(0.96f, tween(120, easing = EaseFast)) }
+            var released = false
+            while (!released) {
+                val event = awaitPointerEvent()
+                released = event.changes.none { it.pressed }
+            }
+            val elapsed = SystemClock.uptimeMillis() - holdStart
+            val stillHolding = holding
+            holding = false
+            val wasComplete = elapsed >= 3000
+            if (!wasComplete) {
+                scope.launch { tint.animateTo(0f, tween(200, easing = EaseA)) }
+                scope.launch { scale.animateTo(1f, tween(180, easing = Overshoot25)) }
+                if (stillHolding && elapsed < 160) showHold = true
+            } else {
+                scope.launch { scale.animateTo(1f, tween(180, easing = Overshoot25)) }
+            }
+        }
+    }
+
+    val cardColor = lerp(BlockCardColor, accent, tint.value)
+    val digitsColor = lerp(Color.White, accent, sin(flash.value * PI.toFloat()).coerceAtLeast(0f))
+
+    Box(
+        modifier
+            .clip(RoundedCornerShape(24.dp))
+            .background(cardColor)
+            .then(press)
+    ) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                "+15",
+                color = digitsColor,
+                fontSize = 40.sp,
+                fontWeight = FontWeight.Bold,
+                lineHeight = 42.sp
+            )
+            Text(
+                if (showHold) "HOLD" else "min",
+                color = if (showHold) accent else BlockLabelColor,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.7.sp,
+                modifier = Modifier.graphicsLayerScale(labelScale.value)
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (i in 0 until 4) {
+                    Box(
+                        Modifier
+                            .size(16.dp)
+                            .background(if (i < extendedMinutes / 15) accent else BlockSegmentEmpty)
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ sound
+
+@Composable
+private fun SoundCard(
+    prefs: Prefs,
+    onLocked: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = rememberKaizenHaptics()
+    val hapticsEnabled = LocalKaizenHaptics.current
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val unlocked = prefs.soundsOwned || prefs.premium
+
+    val pager = rememberPagerState(initialPage = prefs.soundIndex.coerceIn(0, 3)) { 4 }
+    val shake = remember { Animatable(0f) }
+
+    // Swiping a locked page shakes the card and opens the sounds sheet.
+    LaunchedEffect(pager.settledPage) {
+        val page = pager.settledPage
+        if (page >= 1 && !unlocked) {
+            if (hapticsEnabled) haptics.heavy()
+            onLocked()
+            shake.snapTo(0f)
+            shake.animateTo(1f, tween(45, easing = EaseA))
+            shake.animateTo(0f, tween(90, easing = EaseA))
+            pager.animateScrollToPage(0)
+            return@LaunchedEffect
+        }
+        prefs.soundIndex = page
+        if (prefs.soundOn) Soundscape.setSound(page)
+        if (hapticsEnabled) haptics.tap()
+    }
+
+    Box(modifier.clip(RoundedCornerShape(24.dp)).background(BlockCardColor)) {
+        HorizontalPager(
+            state = pager,
+            modifier = Modifier.fillMaxSize(),
+            beyondViewportPageCount = 1
+        ) { page ->
+            Column(
+                Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                SoundBars(
+                    modifier = Modifier
+                        .width(30.dp)
+                        .height(26.dp)
+                        .offset(x = (shake.value * -4f).dp),
+                    playing = prefs.soundOn && page == prefs.soundIndex
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    SoundLabels[page],
+                    color = BlockLabelColor,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.8.sp,
+                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+            }
+        }
+
+        // Tap toggles the sound: `A2(true)` / `u2(page)`.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        var released = false
+                        while (!released) {
+                            val event = awaitPointerEvent()
+                            released = event.changes.none { it.pressed }
+                        }
+                        if (hapticsEnabled) haptics.tap()
+                        if (prefs.soundOn) {
+                            prefs.soundOn = false
+                            prefs.soundIndex = pager.currentPage
+                            Soundscape.stop()
+                        } else {
+                            val page = pager.currentPage
+                            if (page >= 1 && !unlocked) {
+                                onLocked()
+                            } else {
+                                prefs.soundIndex = page
+                                prefs.soundOn = true
+                                Soundscape.play(context, page)
+                            }
+                        }
+                    }
+                }
+        )
+
+        // Page dots: alpha = (1 - min(1, |i - f|)) * 0.68 + 0.22, active lifts 4dp.
+        val f = pager.currentPage + pager.currentPageOffsetFraction
+        Row(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            for (i in 0 until 4) {
+                val d = abs(i - f).coerceAtMost(1f)
+                val lift = if (d < 1f) sin(d * PI.toFloat()) else 0f
+                Box(
+                    Modifier
+                        .offset(y = (lift * -4).dp)
+                        .size(6.dp)
+                        .alpha((1f - d) * 0.68f + 0.22f)
+                        .background(Color.White)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * `it.mirko.views.SoundBars`: 4 columns of 4 dp squares, 2 dp gaps, heights from
+ * the sine style in `androidx.activity.i` (style 1 formula).
+ */
+@Composable
+private fun SoundBars(modifier: Modifier = Modifier, playing: Boolean) {
+    val heights = remember { List(4) { mutableIntStateOf(1) } }
+    LaunchedEffect(playing) {
+        if (!playing) return@LaunchedEffect
+        var t = 0.0
+        while (true) {
+            withFrameNanos { }
+            t += 0.016
+            for (i in 0 until 4) {
+                heights[i].intValue = (
+                    (sin(i * 0.5 + 0.2 * t) * 0.5 + 0.5) * 3.0 *
+                        ((sin(t * 0.045) * 0.5 + 0.5) * 0.65 + 0.35)
+                    ).roundToInt() + 1
+            }
+        }
+    }
+    Canvas(modifier) {
+        val square = 4.dp.toPx()
+        val gap = 2.dp.toPx()
+        val cols = 4
+        val rows = 4
+        val left = (size.width - ((cols - 1) * gap + cols * square)) / 2f
+        val bottom = (size.height + ((rows - 1) * gap + rows * square)) / 2f
+        for (col in 0 until cols) {
+            val lit = heights[col].intValue.coerceIn(1, rows)
+            for (row in 0 until lit) {
+                val x = left + col * (square + gap)
+                val y = bottom - square - row * (square + gap)
+                drawRect(
+                    color = Color.White,
+                    topLeft = Offset(x, y),
+                    size = Size(square, square)
+                )
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ slide to exit
+
+/**
+ * `SlideToStart.o(boolean)` reversed mode: the 76x56 dp handle starts at the
+ * right end of the 24 dp track, drags left, commits at 82% (re-arms below 77%),
+ * tints from #F3F3F3 to the accent, ticks every 1/12 of the travel. With no
+ * parachute the handle sits at 0.4 alpha and a touch shakes it instead.
+ */
+@Composable
+private fun SlideToExit(
+    enabled: Boolean,
+    onShake: () -> Unit,
+    onComplete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = rememberKaizenHaptics()
+    val hapticsEnabled = LocalKaizenHaptics.current
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val accent = LocalKaizenColors.current.accentDeep
+
+    val pos = remember { Animatable(1f) }        // 1 = right, 0 = left
+    val pressScale = remember { Animatable(1f) }
+    val shakeX = remember { Animatable(0f) }
+    val hintAlpha = remember { Animatable(1f) }
+    var hint by remember { mutableStateOf("SLIDE TO EXIT") }
+    var armed by remember { mutableStateOf(false) }
+    var lastTick by remember { mutableIntStateOf(-1) }
+    val complete by rememberUpdatedState(onComplete)
+
+    var widthPx by remember { mutableIntStateOf(0) }
+    Box(
+        modifier
+            .clip(RoundedCornerShape(24.dp))
+            .background(BlockCardColor)
+            .padding(6.dp)
+            .onSizeChanged { widthPx = it.width }
+    ) {
+        val handlePx = with(density) { 76.dp.toPx() }
+        val travelPx = (widthPx - handlePx).coerceAtLeast(1f)
+        val f = 1f - pos.value
+
+        Text(
+            hint,
+            color = BlockHintColor,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.2.sp,
+            maxLines = 1,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(start = 20.dp, end = 92.dp)
+                // Live blockit puts the hint's centre at ~325 px (x 191..459); the asymmetric
+                // 20/92 dp margins already move it 36 dp left, this is the rest of the measured gap.
+                .offset(x = (-35.5).dp)
+                .alpha(hintAlpha.value)
+        )
+
+        val handleOffsetPx = pos.value * travelPx
+        Box(
+            Modifier
+                .align(Alignment.CenterStart)
+                .size(76.dp, 56.dp)
+                .graphicsLayer {
+                    translationX = handleOffsetPx + shakeX.value
+                    scaleX = pressScale.value
+                    scaleY = pressScale.value
+                }
+                // alpha must wrap the background too (blockit dims the whole card to 0.4).
+                .alpha(if (enabled) 1f else 0.4f)
+                .clip(RoundedCornerShape(12.dp))
+                .background(lerp(BlockHandleCream, accent, f))
+                .pointerInput(enabled, travelPx) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        if (!enabled) {
+                            if (hapticsEnabled) haptics.press()
+                            onShake()
+                            scope.launch {
+                                shakeX.snapTo(0f)
+                                shakeX.animateTo(-12f, tween(50, easing = EaseA))
+                                shakeX.animateTo(0f, tween(120, easing = Overshoot25))
+                            }
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                if (event.changes.none { it.pressed }) break
+                            }
+                            return@awaitEachGesture
+                        }
+                        var lastX = 0f
+                        var started = false
+                        var released = false
+                        while (!released) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull() ?: break
+                            if (!started) {
+                                started = true
+                                lastX = change.position.x
+                                scope.launch {
+                                    pressScale.animateTo(0.94f, tween(120, easing = EaseFast))
+                                    hintAlpha.animateTo(0f, tween(180, easing = EaseA))
+                                    hint = "USES 1 PARACHUTE"
+                                }
+                            }
+                            if (change.pressed) {
+                                val dx = change.position.x - lastX
+                                lastX = change.position.x
+                                val next = (pos.value + dx / travelPx).coerceIn(0f, 1f)
+                                scope.launch { pos.snapTo(next) }
+                                val progress = 1f - next
+                                val tick = (progress * 12f).toInt()
+                                if (tick != lastTick) {
+                                    lastTick = tick
+                                    if (hapticsEnabled) haptics.tick()
+                                }
+                                armed = progress >= 0.82f
+                                if (progress < 0.77f) armed = false
+                                change.consume()
+                            } else {
+                                released = true
+                            }
+                        }
+                        val commit = armed
+                        armed = false
+                        lastTick = -1
+                        scope.launch {
+                            if (commit) {
+                                pos.animateTo(0f, tween(110, easing = EaseA))
+                                complete()
+                                pos.snapTo(1f)
+                                pressScale.snapTo(1f)
+                                hint = "SLIDE TO EXIT"
+                                hintAlpha.snapTo(1f)
+                            } else {
+                                pos.animateTo(1f, tween(300, easing = EaseA))
+                                pressScale.animateTo(1f, tween(180, easing = Overshoot25))
+                                hint = "SLIDE TO EXIT"
+                                delay(420)
+                                hintAlpha.animateTo(1f, tween(200, easing = EaseA))
+                            }
+                        }
+                    }
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            ParachuteGlyph(
+                Modifier
+                    .size(24.dp)
+                    .rotate(-25f),
+                BlockCardColor
+            )
+        }
+    }
+}
+
+// ------------------------------------------------------------------ bottom bar
+
+/** `blockValigia`: bag pill (48 dp cells, 6 dp padding) + the phone circle. */
+@Composable
+private fun BlockBar(prefs: Prefs) {
+    val context = LocalContext.current
+    val haptics = rememberKaizenHaptics()
+    val hapticsEnabled = LocalKaizenHaptics.current
+    val slots = prefs.slots(prefs.activeBag)
+    val visible = if (prefs.premium || prefs.sixthSlotOwned) 6 else 3
+    val packages = slots.take(visible).filter { it.isNotBlank() }
+
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(80.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier
+                    .height(64.dp)
+                    .clip(RoundedCornerShape(32.dp))
+                    .background(BlockBarSurface)
+                    .padding(horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                for (pkg in packages) {
+                    val icon: ImageBitmap? = remember(pkg) { AppIconLoader.load(context, pkg) }
+                    Box(
+                        Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .pointerInput(pkg) {
+                                awaitEachGesture {
+                                    awaitFirstDown(requireUnconsumed = false)
+                                    var released = false
+                                    while (!released) {
+                                        val event = awaitPointerEvent()
+                                        released = event.changes.none { it.pressed }
+                                    }
+                                    if (hapticsEnabled) haptics.tap()
+                                    try {
+                                        context.packageManager
+                                            .getLaunchIntentForPackage(pkg)
+                                            ?.let { context.startActivity(it) }
+                                    } catch (_: Throwable) {
+                                    }
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (icon != null) {
+                            Image(
+                                bitmap = icon,
+                                contentDescription = null,
+                                modifier = Modifier.size(28.dp),
+                                contentScale = ContentScale.Fit
+                            )
+                        }
+                    }
+                }
+                if (packages.isEmpty()) {
+                    // HomeActivity.f2(): no launchable app in the bag -> cells 0..2 show the
+                    // valigia_slot_dashed_small square (28 dp, 1.5 dp dashed #66FFFFFF, r=12 dp)
+                    // holding a 16 dp ic_add.
+                    repeat(3) {
+                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                            DashedSlot(
+                                Modifier
+                                    .size(28.dp)
+                                    .pointerInput(Unit) {
+                                        awaitEachGesture {
+                                            awaitFirstDown(requireUnconsumed = false)
+                                            var released = false
+                                            while (!released) {
+                                                val event = awaitPointerEvent()
+                                                released = event.changes.none { it.pressed }
+                                            }
+                                            if (hapticsEnabled) haptics.tap()
+                                        }
+                                    }
+                            )
+                        }
+                    }
+                }
+            }
+            Box(Modifier.width(72.dp).height(72.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(BlockBarPhone),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Filled.Call,
+                        contentDescription = "Phone",
+                        tint = Color(0xFFFBECE1),
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** `valigia_slot_dashed_small`: 28 dp rounded square, 1.5 dp dashed stroke, ic_add inside. */
+@Composable
+private fun DashedSlot(modifier: Modifier = Modifier) {
+    val dash = with(LocalDensity.current) { 3.dp.toPx() }
+    val stroke = with(LocalDensity.current) { 1.5.dp.toPx() }
+    Box(
+        modifier.drawBehind {
+            val inset = stroke / 2f
+            drawRoundRect(
+                color = Color(0x66FFFFFF),
+                topLeft = Offset(inset, inset),
+                size = Size(size.width - stroke, size.height - stroke),
+                cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx()),
+                style = Stroke(
+                    width = stroke,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash), 0f)
+                )
+            )
+        },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            Icons.Filled.Add,
+            contentDescription = null,
+            tint = Color(0x66FFFFFF),
+            modifier = Modifier.size(16.dp)
+        )
+    }
+}
+
+// ------------------------------------------------------------------ small helpers
+
+private fun Modifier.graphicsLayerScale(value: Float) = this.then(
+    graphicsLayer(scaleX = value, scaleY = value)
+)
