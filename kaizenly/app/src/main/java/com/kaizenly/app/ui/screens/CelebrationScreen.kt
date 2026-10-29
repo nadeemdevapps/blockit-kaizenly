@@ -416,8 +416,9 @@ private fun WeekCard(
                     fontSize = if (streakText.length <= 2) 60.sp else 40.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
-                    // `celebStreakCount` is DisplaySmall with includeFontPadding=false.
-                    lineHeight = 60.sp
+                    // `celebStreakCount` is DisplaySmall with includeFontPadding=false,
+                    // so its box is the font box (~1.17 em), not the 60 sp glyph size.
+                    lineHeight = 70.sp
                 )
                 Text(
                     "DAY STREAK",
@@ -464,7 +465,9 @@ private fun WeekCard(
                             color = if (index == data.todayIndex) Color.White else CelebLabel,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 1
+                            maxLines = 1,
+                            // includeFontPadding=false on the reference: 11 sp * 1.17.
+                            lineHeight = 13.sp
                         )
                     }
                 }
