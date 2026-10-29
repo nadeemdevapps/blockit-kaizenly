@@ -129,13 +129,13 @@ fun BlockSessionScreen(
     now: Long,
     prefs: Prefs,
     onStopWithParachute: () -> Unit,
-    onNeedParachute: () -> Unit,
     onExtend: (Int) -> Unit,
 ) {
     val c = LocalKaizenColors.current
     val haptics = rememberKaizenHaptics()
     val hapticsEnabled = LocalKaizenHaptics.current
     val context = LocalContext.current
+    val density = LocalDensity.current
 
     val remaining = state.remainingSeconds(now)
     val hours = (remaining / 3600).toInt().coerceAtMost(99)
@@ -144,7 +144,28 @@ fun BlockSessionScreen(
 
     var extended by remember { mutableIntStateOf(prefs.extendedMinutes) }
     var soundsLocked by remember { mutableStateOf(false) }
-    var parachuteInfo by remember { mutableStateOf(false) }
+
+    // HomeActivity.i1(boolean): denying a parachute shakes the chute card (5 dp for the
+    // extend card, 8 dp for the slide) and flashes it to #1E1C1A and back.
+    val chuteShakeX = remember { Animatable(0f) }
+    val chuteFlash = remember { Animatable(0f) }
+    val blockScope = rememberCoroutineScope()
+    val nudgeChute: (Boolean) -> Unit = { strong ->
+        val amp = with(density) { (if (strong) 8.dp else 5.dp).toPx() }
+        blockScope.launch {
+            chuteShakeX.snapTo(0f)
+            chuteShakeX.animateTo(-amp, tween(50))
+            chuteShakeX.animateTo(amp, tween(60))
+            chuteShakeX.animateTo(-amp * 0.5f, tween(50))
+            chuteShakeX.animateTo(0f, tween(50, easing = EaseFast))
+        }
+        blockScope.launch {
+            val ms = if (strong) 420 else 340
+            chuteFlash.snapTo(0f)
+            chuteFlash.animateTo(1f, tween(ms / 2))
+            chuteFlash.animateTo(0f, tween(ms / 2))
+        }
+    }
 
     // Sound never auto-starts: `session_sound_on` gates playback (SPEC Â§12).
     DisposableEffect(Unit) {
@@ -212,8 +233,15 @@ fun BlockSessionScreen(
                         }
                         Spacer(Modifier.height(6.dp))
                         BlockCard(
-                            Modifier.fillMaxWidth().weight(1f),
-                            color = if (prefs.parachutes > 0) BlockCardColor else Color(0x591E1C1A),
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .graphicsLayer { translationX = chuteShakeX.value },
+                            color = lerp(
+                                if (prefs.parachutes > 0) BlockCardColor else Color(0x591E1C1A),
+                                BlockCardColor,
+                                chuteFlash.value
+                            ),
                             radius = 24.dp
                         ) {
                             ChuteContent(count = prefs.parachutes)
@@ -224,7 +252,8 @@ fun BlockSessionScreen(
                 Spacer(Modifier.width(6.dp))
 
                 Column(Modifier.weight(1f).fillMaxHeight()) {
-                    ExtendCard(                        extendedMinutes = extended,
+                    ExtendCard(
+                        extendedMinutes = extended,
                         parachutes = prefs.parachutes,
                         onComplete = {
                             if (extended >= 60) return@ExtendCard
@@ -232,7 +261,7 @@ fun BlockSessionScreen(
                             prefs.extendedMinutes = extended
                             onExtend(15)
                         },
-                        onReject = { onNeedParachute() },
+                        onReject = { nudgeChute(false) },
                         modifier = Modifier.fillMaxWidth().height(leftWidth)
                     )
                     Spacer(Modifier.height(6.dp))
@@ -248,13 +277,13 @@ fun BlockSessionScreen(
             Spacer(Modifier.height(12.67.dp))
             SlideToExit(
                 enabled = prefs.parachutes > 0,
-                onShake = { parachuteInfo = true },
+                onShake = { nudgeChute(true) },
                 onComplete = {
                     if (prefs.parachutes <= 0) {
-                        parachuteInfo = true
+                        nudgeChute(true)
                     } else {
                         LockManager.stop(completed = false, parachute = true)
-                        if (prefs.consumeParachute()) onStopWithParachute() else onNeedParachute()
+                        if (prefs.consumeParachute()) onStopWithParachute() else nudgeChute(true)
                     }
                 },
                 modifier = Modifier
@@ -267,27 +296,6 @@ fun BlockSessionScreen(
             BlockBar(prefs = prefs)
             Spacer(Modifier.height(16.dp))
         }
-    }
-
-    if (parachuteInfo) {
-        AlertDialog(
-            onDismissRequest = { parachuteInfo = false },
-            containerColor = c.sheet,
-            titleContentColor = c.cream,
-            textContentColor = c.creamVariant,
-            title = { Text("No parachutes aboard") },
-            text = {
-                Text(
-                    "The parachute is the only way out of a block. You have " +
-                        "${prefs.parachutes} â€” keep one aboard before you slide."
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { parachuteInfo = false }) {
-                    Text("Got it", color = c.accent)
-                }
-            }
-        )
     }
 
     if (soundsLocked) {
@@ -551,7 +559,9 @@ private fun ExtendCard(
             val down = awaitFirstDown(requireUnconsumed = false)
             if (!canHold) {
                 if (hapticsEnabled) haptics.heavy()
-                onReject()
+                // d9.k: at 60 min blockit only gives performHapticFeedback(17), the
+                // no-parachute sheet is opened only when the bag has none left.
+                if (extendedMinutes < 60) onReject()
                 // wait for the finger to lift so we do not fire twice
                 while (true) {
                     val event = awaitPointerEvent()

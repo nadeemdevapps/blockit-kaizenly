@@ -124,9 +124,6 @@ private fun KaizenlyRoot() {
                             onStopWithParachute = {
                                 revision++
                             },
-                            onNeedParachute = {
-                                permissionHelp = true
-                            },
                             onExtend = { minutes ->
                                 LockManager.extendMinutes(minutes)
                                 revision++
