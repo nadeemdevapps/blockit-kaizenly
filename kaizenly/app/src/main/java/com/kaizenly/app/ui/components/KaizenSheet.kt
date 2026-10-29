@@ -247,40 +247,51 @@ fun SheetSecondaryButton(text: String, onClick: () -> Unit) {
     }
 }
 
+/** Which permission the unified sheet is asking for — mirrors blockit's s2.w index. */
+enum class PermissionType { NOTIFICATIONS, ACCESSIBILITY, BATTERY }
+
 /**
- * Accessibility permission sheet mirroring blockit's `_sheet_permission.xml` + `z8.s2`:
- *  - 64x64 dp icon container with `GuardianTileArt` in accent
- *  - 24 sp bold title: "Accessibility"
- *  - 15 sp body copy explaining why Accessibility is required
- *  - 18 dp corner "Grant" primary button (opens Accessibility settings)
- *  - "Display over other apps" button if overlay permission is missing
- *  - "Cancel" secondary button
+ * Unified permission sheet mirroring blockit's `_sheet_permission.xml` + `z8.s2`.
+ *
+ * s2.g() flow:
+ *   NOTIFICATIONS (0) when !hasNotification
+ *   ACCESSIBILITY (1) when !hasAccessibility
+ *   BATTERY       (2) when !isIgnoringBattery
  */
 @Composable
-fun AccessibilityPermissionSheet(
+fun PermissionSheet(
+    type: PermissionType,
     visible: Boolean,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
     val c = LocalKaizenColors.current
 
-    KaizenBottomSheet(
-        visible = visible,
-        onDismiss = onDismiss
-    ) {
+    KaizenBottomSheet(visible = visible, onDismiss = onDismiss) {
+        // 64x64 dp icon container, centred
         Box(
             Modifier
                 .size(64.dp)
                 .align(Alignment.CenterHorizontally),
             contentAlignment = Alignment.Center
         ) {
-            GuardianTileArt(tint = c.accent)
+            when (type) {
+                PermissionType.NOTIFICATIONS -> BellTileArt(tint = c.cream)
+                PermissionType.ACCESSIBILITY -> GuardianTileArt(tint = c.accent)
+                PermissionType.BATTERY       -> BatteryTileArt(tint = c.cream)
+            }
         }
 
         Spacer(Modifier.height(16.dp))
 
+        // Title — 24 sp bold, from sheet_perm_titles
+        val title = when (type) {
+            PermissionType.NOTIFICATIONS -> "Notifications"
+            PermissionType.ACCESSIBILITY -> "Accessibility"
+            PermissionType.BATTERY       -> "Battery"
+        }
         Text(
-            text = "Accessibility",
+            text = title,
             color = c.cream,
             fontSize = 24.sp,
             fontWeight = FontWeight.Bold,
@@ -290,12 +301,21 @@ fun AccessibilityPermissionSheet(
 
         Spacer(Modifier.height(12.dp))
 
+        // Body — 15 sp, from onb_perm_descs (adapted to "kaizenly")
+        val body = when (type) {
+            PermissionType.NOTIFICATIONS ->
+                "Grant it to alert you when a session is active and how much time is left until the block ends."
+            PermissionType.ACCESSIBILITY ->
+                "During a block, if you open an app that isn\u2019t on your whitelist, kaizenly brings you " +
+                    "back to the block screen, so you can\u2019t use other apps until it ends. " +
+                    "It uses Android\u2019s Accessibility Service only for this. " +
+                    "It does not read any screen content or personal data. " +
+                    "Turn on \u201ckaizenly \u26a1 Session block\u201d on the next screen."
+            PermissionType.BATTERY ->
+                "Turns off battery optimization for kaizenly, so the system can\u2019t interrupt an ongoing block."
+        }
         Text(
-            text = "During a block, if you open an app that isn't on your whitelist, " +
-                "kaizenly brings you back to the block screen, so you can't use other apps " +
-                "until it ends. It uses Android's Accessibility Service only for this. " +
-                "It does not read any screen content or personal data. " +
-                "Turn on \"kaizenly — Session block\" on the next screen.",
+            text = body,
             color = c.creamVariant,
             fontSize = 15.sp,
             lineHeight = 21.sp,
@@ -305,37 +325,128 @@ fun AccessibilityPermissionSheet(
 
         Spacer(Modifier.height(24.dp))
 
+        // Primary action button — label from notif_ask_allow / onb_grant
+        val grantLabel = when (type) {
+            PermissionType.NOTIFICATIONS -> "Allow notifications"
+            PermissionType.ACCESSIBILITY -> "Grant"
+            PermissionType.BATTERY       -> "Optimise"
+        }
         SheetPrimaryButton(
-            text = "Grant",
+            text = grantLabel,
             onClick = {
                 onDismiss()
                 try {
-                    context.startActivity(Permissions.accessibilityIntent())
-                } catch (_: Throwable) {
-                }
+                    when (type) {
+                        PermissionType.NOTIFICATIONS ->
+                            context.startActivity(Permissions.notificationSettingsIntent(context))
+                        PermissionType.ACCESSIBILITY ->
+                            context.startActivity(Permissions.accessibilityIntent())
+                        PermissionType.BATTERY ->
+                            context.startActivity(Permissions.batteryIntent(context))
+                    }
+                } catch (_: Throwable) { }
             }
         )
 
-        val hasOverlay = Permissions.hasOverlay(context)
-        if (!hasOverlay) {
+        // Overlay secondary button (accessibility type only, when overlay missing)
+        if (type == PermissionType.ACCESSIBILITY && !Permissions.hasOverlay(context)) {
             Spacer(Modifier.height(10.dp))
             SheetPrimaryButton(
                 text = "Display over other apps",
                 onClick = {
-                    try {
-                        context.startActivity(Permissions.overlayIntent(context))
-                    } catch (_: Throwable) {
-                    }
+                    try { context.startActivity(Permissions.overlayIntent(context)) }
+                    catch (_: Throwable) { }
                 }
             )
         }
 
         Spacer(Modifier.height(6.dp))
 
+        // Secondary — "Not now" for notifications (notif_ask_later), "Cancel" for others
         SheetSecondaryButton(
-            text = "Cancel",
+            text = if (type == PermissionType.NOTIFICATIONS) "Not now" else "Cancel",
             onClick = onDismiss
         )
     }
 }
+
+/**
+ * Bell tile art — pixel bell shape. Two-layer in blockit (ic_bell_body + ic_bell_clapper).
+ * We draw both layers in a single Canvas.
+ */
+@Composable
+fun BellTileArt(tint: Color, modifier: Modifier = Modifier) {
+    val bodyRows = remember {
+        listOf(
+            "01110",
+            "11111",
+            "11111",
+            "11111",
+            "11111",
+        )
+    }
+    Canvas(modifier.size(60.dp)) {
+        val totalRows = 6
+        val cell = size.minDimension / totalRows.toFloat()
+        val gap = cell * 0.1f
+        for (r in bodyRows.indices) {
+            val row = bodyRows[r]
+            for (x in row.indices) {
+                if (row[x] == '1') {
+                    drawRect(
+                        color = tint,
+                        topLeft = androidx.compose.ui.geometry.Offset(x * cell + gap, r * cell + gap),
+                        size = androidx.compose.ui.geometry.Size(cell - gap * 2f, cell - gap * 2f)
+                    )
+                }
+            }
+        }
+        // clapper — centred, row 5
+        drawRect(
+            color = tint,
+            topLeft = androidx.compose.ui.geometry.Offset(2 * cell + gap, 5 * cell + gap),
+            size = androidx.compose.ui.geometry.Size(cell - gap * 2f, cell - gap * 2f)
+        )
+    }
+}
+
+/**
+ * Battery tile art — outline rectangle with terminal nub. Used for Battery permission sheet.
+ */
+@Composable
+fun BatteryTileArt(tint: Color, modifier: Modifier = Modifier) {
+    val rows = remember {
+        listOf(
+            "01100",
+            "11111",
+            "10001",
+            "10001",
+            "10001",
+            "11111",
+        )
+    }
+    Canvas(modifier.size(60.dp)) {
+        val cell = size.minDimension / 6f
+        val gap = cell * 0.1f
+        for (r in rows.indices) {
+            val row = rows[r]
+            for (x in row.indices) {
+                if (row[x] == '1') {
+                    drawRect(
+                        color = tint,
+                        topLeft = androidx.compose.ui.geometry.Offset(x * cell + gap, r * cell + gap),
+                        size = androidx.compose.ui.geometry.Size(cell - gap * 2f, cell - gap * 2f)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Backwards-compatible alias — delegates to PermissionSheet(ACCESSIBILITY). */
+@Composable
+fun AccessibilityPermissionSheet(
+    visible: Boolean,
+    onDismiss: () -> Unit,
+) = PermissionSheet(type = PermissionType.ACCESSIBILITY, visible = visible, onDismiss = onDismiss)
 

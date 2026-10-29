@@ -30,7 +30,8 @@ import com.kaizenly.app.core.Prefs
 import com.kaizenly.app.engine.LockManager
 import com.kaizenly.app.engine.RoutineScheduler
 import com.kaizenly.app.ui.HomeShell
-import com.kaizenly.app.ui.components.AccessibilityPermissionSheet
+import com.kaizenly.app.ui.components.PermissionSheet
+import com.kaizenly.app.ui.components.PermissionType
 import com.kaizenly.app.ui.screens.BlockSessionScreen
 import com.kaizenly.app.ui.screens.CelebrationScreen
 import com.kaizenly.app.ui.screens.InfoScreen
@@ -128,6 +129,17 @@ private fun KaizenlyRoot(
     var premiumTab by remember { mutableIntStateOf(0) }
     var showTour by remember { mutableStateOf(false) }
     var permissionHelp by remember { mutableStateOf(false) }
+    // Which permission is currently being requested (mirrors s2.w index).
+    var permissionType by remember { mutableStateOf(PermissionType.ACCESSIBILITY) }
+
+    // Helper — next permission needed; null = all granted
+    fun nextPermission(ctx: android.content.Context): PermissionType? {
+        if (!com.kaizenly.app.core.Permissions.hasNotificationPermission(ctx)) return PermissionType.NOTIFICATIONS
+        if (!com.kaizenly.app.core.Permissions.isAccessibilityEnabled(ctx, com.kaizenly.app.engine.BlockAccessibilityService::class.java))
+            return PermissionType.ACCESSIBILITY
+        if (!com.kaizenly.app.core.Permissions.isIgnoringBatteryOptimizations(ctx)) return PermissionType.BATTERY
+        return null
+    }
 
     // Keeps the countdown fresh; the lock service owns the real clock.
     LaunchedEffect(Unit) {
@@ -148,12 +160,13 @@ private fun KaizenlyRoot(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 revision++
-                if (permissionHelp && com.kaizenly.app.core.Permissions.isAccessibilityEnabled(
-                        context,
-                        com.kaizenly.app.engine.BlockAccessibilityService::class.java
-                    )
-                ) {
-                    permissionHelp = false
+                if (permissionHelp) {
+                    val next = nextPermission(context)
+                    if (next == null) {
+                        permissionHelp = false
+                    } else {
+                        permissionType = next
+                    }
                 }
             }
         }
@@ -223,7 +236,10 @@ private fun KaizenlyRoot(
                                 premiumTab = 0
                                 sheet = Sheet.PREMIUM
                             },
-                            onNeedPermission = { permissionHelp = true },
+                            onNeedPermission = {
+                                permissionType = nextPermission(context) ?: PermissionType.ACCESSIBILITY
+                                permissionHelp = true
+                            },
                             onStartSession = { minutes ->
                                 if (LockManager.start(minutes)) {
                                     revision++
@@ -283,7 +299,8 @@ private fun KaizenlyRoot(
                 }
             }
 
-            AccessibilityPermissionSheet(
+            PermissionSheet(
+                type = permissionType,
                 visible = permissionHelp,
                 onDismiss = { permissionHelp = false }
             )
