@@ -334,16 +334,24 @@ private fun TimerGlass(hours: Int, minutes: Int, modifier: Modifier = Modifier) 
                 )
             }
             Spacer(Modifier.width(tile))
+            // Live blockit: only the separator carries alpha 0.7; the minute pair is full white.
             Box(
                 Modifier
-                    .width(tile * 9)
+                    .width(tile)
                     .height(tile * 5)
-                    // timerSeparator + minuteLeft/Right carry android:alpha="0.7"; the alpha
-                    // has to sit on the group, otherwise every tile edge shows a seam.
                     .alpha(0.7f)
             ) {
                 TileDigits(
-                    text = ":%02d".format(minutes),
+                    text = ":",
+                    color = Color.White,
+                    maxTilePx = tilePx,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            Spacer(Modifier.width(tile))
+            Box(Modifier.width(tile * 7).height(tile * 5)) {
+                TileDigits(
+                    text = "%02d".format(minutes),
                     color = Color.White,
                     maxTilePx = tilePx,
                     modifier = Modifier.fillMaxSize()
@@ -387,6 +395,7 @@ private fun SecContent(seconds: Int) {
             "SEC",
             color = BlockLabelColor,
             fontSize = 14.sp,
+            lineHeight = 14.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 2.8.sp
         )
@@ -427,13 +436,16 @@ private fun EndsContent(endAt: Long) {
 private fun ChuteContent(count: Int) {
     val has = count > 0
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            // blockit dims the whole token+count to 0.4 when the bag is empty.
+            modifier = if (has) Modifier else Modifier.alpha(0.4f)
+        ) {
             Box(
                 Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(Color.White)
-                    .then(if (has) Modifier else Modifier.alpha(0.4f)),
+                    .background(Color.White),
                 contentAlignment = Alignment.Center
             ) {
                 ParachuteGlyph(
@@ -446,8 +458,7 @@ private fun ChuteContent(count: Int) {
                 count.toString(),
                 color = Color.White,
                 fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = if (has) Modifier else Modifier.alpha(0.4f)
+                fontWeight = FontWeight.Bold
             )
         }
     }
@@ -511,7 +522,9 @@ private fun ExtendCard(
                         flash.snapTo(0f)
                     }
                     scope.launch {
-                        tint.animateTo(0f, tween(200, easing = EaseA))
+                        // w1 run(): the card snaps back to #1E1C1A at completion, only the
+                        // scale springs back (220 ms, Overshoot 2.5).
+                        tint.snapTo(0f)
                         scale.animateTo(1f, tween(220, easing = Overshoot25))
                     }
                     holding = false
@@ -590,18 +603,30 @@ private fun ExtendCard(
                 color = digitsColor,
                 fontSize = 40.sp,
                 fontWeight = FontWeight.Bold,
+                // Compose's Roboto advances are ~3 px wider per glyph than the TextView's
+                // here, so a small negative tracking lands on blockit's 169 px ink width.
+                letterSpacing = (-1).sp,
                 lineHeight = 42.sp
             )
             Text(
                 if (showHold) "HOLD" else "min",
                 color = if (showHold) accent else BlockLabelColor,
                 fontSize = 14.sp,
+                // blockit's label box is 33 px tall (includeFontPadding=false); the Compose
+                // default line box is 16 px taller and pushes the segments row down.
+                lineHeight = 11.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.7.sp,
-                modifier = Modifier.graphicsLayerScale(labelScale.value)
+                // measured: blockit's label + segments sit 1 dp higher than the stack centre.
+                modifier = Modifier
+                    .offset(y = (-1).dp)
+                    .graphicsLayerScale(labelScale.value)
             )
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                Modifier.offset(y = (-1).dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 for (i in 0 until 4) {
                     Box(
                         Modifier
@@ -655,7 +680,10 @@ private fun SoundCard(
             beyondViewportPageCount = 1
         ) { page ->
             Column(
-                Modifier.fillMaxSize(),
+                Modifier
+                    .fillMaxSize()
+                    // measured: blockit's eq column sits 1 dp lower and 0.5 dp left.
+                    .offset(x = (-0.5).dp, y = 1.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -671,6 +699,8 @@ private fun SoundCard(
                     SoundLabels[page],
                     color = BlockLabelColor,
                     fontSize = 14.sp,
+                    // b0(): TextAppearance_Material3_BodyMedium (14 sp / 20 sp line height).
+                    lineHeight = 20.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 2.8.sp,
                     maxLines = 1,
@@ -755,7 +785,10 @@ private fun SoundBars(modifier: Modifier = Modifier, playing: Boolean) {
             }
         }
     }
+    val idle = Color.White.copy(alpha = 90f / 255f)   // SoundBars idle alpha 90
+    val live = LocalKaizenColors.current.accentDeep.copy(alpha = 200f / 255f) // accent, alpha 200
     Canvas(modifier) {
+        val barColor = if (playing) live else idle
         val square = 4.dp.toPx()
         val gap = 2.dp.toPx()
         val cols = 4
@@ -768,7 +801,7 @@ private fun SoundBars(modifier: Modifier = Modifier, playing: Boolean) {
                 val x = left + col * (square + gap)
                 val y = bottom - square - row * (square + gap)
                 drawRect(
-                    color = Color.White,
+                    color = barColor,
                     topLeft = Offset(x, y),
                     size = Size(square, square)
                 )
