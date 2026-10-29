@@ -9,6 +9,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -144,6 +145,9 @@ fun BlockSessionScreen(
 
     var extended by remember { mutableIntStateOf(prefs.extendedMinutes) }
     var soundsLocked by remember { mutableStateOf(false) }
+    var bagInfo by remember { mutableStateOf(false) }
+    val infoAlpha = remember { Animatable(0f) }
+    val infoShift = remember { Animatable(24f) }
 
     // HomeActivity.i1(boolean): denying a parachute shakes the chute card (5 dp for the
     // extend card, 8 dp for the slide) and flashes it to #1E1C1A and back.
@@ -171,6 +175,19 @@ fun BlockSessionScreen(
     DisposableEffect(Unit) {
         if (prefs.soundOn) Soundscape.play(context, prefs.soundIndex)
         onDispose { Soundscape.stop() }
+    }
+
+    // valigiaInfo: 320 ms fade + rise, dismisses itself after 6 s with 240 ms EaseIn.
+    LaunchedEffect(bagInfo) {
+        if (!bagInfo) return@LaunchedEffect
+        infoAlpha.snapTo(0f)
+        infoShift.snapTo(24f)
+        launch { infoAlpha.animateTo(1f, tween(320, easing = EaseFast)) }
+        launch { infoShift.animateTo(0f, tween(320, easing = EaseFast)) }
+        delay(6000)
+        infoAlpha.animateTo(0f, tween(240, easing = EaseIn))
+        infoShift.animateTo(24f, tween(240, easing = EaseIn))
+        bagInfo = false
     }
 
     BoxWithConstraints(
@@ -293,8 +310,45 @@ fun BlockSessionScreen(
             )
             Spacer(Modifier.height(12.dp))
 
-            BlockBar(prefs = prefs)
+            BlockBar(prefs = prefs, onBagTap = { bagInfo = true })
             Spacer(Modifier.height(16.dp))
+        }
+
+        // valigiaInfo hint card: fade in + 24 dp rise over 320 ms (EaseFast), auto-hide
+        // after 6 s, tapped anywhere to dismiss (HomeActivity.s case 14/15 + R0()).
+        if (bagInfo) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        detectTapGestures { bagInfo = false }
+                    }
+            )
+        }
+        if (bagInfo) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(start = 12.dp, end = 12.dp, bottom = 92.dp)
+                    .graphicsLayer {
+                        alpha = infoAlpha.value
+                        translationY = with(density) { infoShift.value.dp.toPx() }
+                    }
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Color(0xFFE8E3DF))
+                    .pointerInput(Unit) {
+                        detectTapGestures { bagInfo = false }
+                    }
+                    .padding(horizontal = 24.dp, vertical = 12.dp)
+            ) {
+                Text(
+                    "These are the apps that stay usable during a block. " +
+                        "You choose them before, in the Bag section.",
+                    color = Color(0xFF1E1C1A),
+                    fontSize = 15.sp,
+                    lineHeight = 20.sp
+                )
+            }
         }
     }
 
@@ -627,9 +681,10 @@ private fun ExtendCard(
                 lineHeight = 11.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.7.sp,
-                // measured: blockit's label + segments sit 1 dp higher than the stack centre.
+                // measured: blockit's label ink starts 1230 px; Compose with no offset lands
+                // on 1233, so a half-dp lift closes the 3 px gap.
                 modifier = Modifier
-                    .offset(y = (-1).dp)
+                    .offset(y = (-0.5).dp)
                     .graphicsLayerScale(labelScale.value)
             )
             Spacer(Modifier.height(12.dp))
@@ -672,9 +727,11 @@ private fun SoundCard(
         if (page >= 1 && !unlocked) {
             if (hapticsEnabled) haptics.heavy()
             onLocked()
+            // HomeActivity: soundBox.animate() -4 dp (45 ms) -> +4 dp (55 ms) -> 0 (60 ms, EaseFast).
             shake.snapTo(0f)
-            shake.animateTo(1f, tween(45, easing = EaseA))
-            shake.animateTo(0f, tween(90, easing = EaseA))
+            shake.animateTo(-4f, tween(45))
+            shake.animateTo(4f, tween(55))
+            shake.animateTo(0f, tween(60, easing = EaseFast))
             pager.animateScrollToPage(0)
             return@LaunchedEffect
         }
@@ -683,7 +740,12 @@ private fun SoundCard(
         if (hapticsEnabled) haptics.tap()
     }
 
-    Box(modifier.clip(RoundedCornerShape(24.dp)).background(BlockCardColor)) {
+    Box(
+        modifier
+            .graphicsLayer { translationX = with(density) { shake.value.dp.toPx() } }
+            .clip(RoundedCornerShape(24.dp))
+            .background(BlockCardColor)
+    ) {
         HorizontalPager(
             state = pager,
             modifier = Modifier.fillMaxSize(),
@@ -700,8 +762,7 @@ private fun SoundCard(
                 SoundBars(
                     modifier = Modifier
                         .width(30.dp)
-                        .height(26.dp)
-                        .offset(x = (shake.value * -4f).dp),
+                        .height(26.dp),
                     playing = prefs.soundOn && page == prefs.soundIndex
                 )
                 Spacer(Modifier.height(6.dp))
@@ -897,12 +958,14 @@ private fun SlideToExit(
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false)
                         if (!enabled) {
+                            // SlideToStart.onTouchEvent, !B: 6 dp nudge left over 70 ms then
+                            // back over 120 ms (EaseFast); the denied listener fires at once.
                             if (hapticsEnabled) haptics.press()
                             onShake()
                             scope.launch {
                                 shakeX.snapTo(0f)
-                                shakeX.animateTo(-12f, tween(50, easing = EaseA))
-                                shakeX.animateTo(0f, tween(120, easing = Overshoot25))
+                                shakeX.animateTo(with(density) { (-6).dp.toPx() }, tween(70))
+                                shakeX.animateTo(0f, tween(120, easing = EaseFast))
                             }
                             while (true) {
                                 val event = awaitPointerEvent()
@@ -919,10 +982,13 @@ private fun SlideToExit(
                             if (!started) {
                                 started = true
                                 lastX = change.position.x
+                                if (hapticsEnabled) haptics.press()
+                                scope.launch { pressScale.animateTo(0.94f, tween(120, easing = EaseFast)) }
+                                // f(int): fade out 180 ms (EaseA), swap the text, fade in 260 ms.
                                 scope.launch {
-                                    pressScale.animateTo(0.94f, tween(120, easing = EaseFast))
                                     hintAlpha.animateTo(0f, tween(180, easing = EaseA))
                                     hint = "USES 1 PARACHUTE"
+                                    hintAlpha.animateTo(1f, tween(260, easing = EaseA))
                                 }
                             }
                             if (change.pressed) {
@@ -936,7 +1002,7 @@ private fun SlideToExit(
                                     lastTick = tick
                                     if (hapticsEnabled) haptics.tick()
                                 }
-                                armed = progress >= 0.82f
+                                if (progress >= 0.82f && !armed) armed = true
                                 if (progress < 0.77f) armed = false
                                 change.consume()
                             } else {
@@ -944,22 +1010,27 @@ private fun SlideToExit(
                             }
                         }
                         val commit = armed
+                        val travelled = 1f - pos.value
                         armed = false
                         lastTick = -1
+                        scope.launch { pressScale.animateTo(1f, tween(180, easing = Overshoot25)) }
+                        scope.launch {
+                            hintAlpha.animateTo(0f, tween(180, easing = EaseA))
+                            hint = "SLIDE TO EXIT"
+                            hintAlpha.animateTo(1f, tween(260, easing = EaseA))
+                        }
                         scope.launch {
                             if (commit) {
-                                pos.animateTo(0f, tween(110, easing = EaseA))
+                                // UP with the handle at the left: 110 ms EaseFast to rest,
+                                // then the complete runnable (c1 case 5).
+                                pos.animateTo(0f, tween(110, easing = EaseFast))
                                 complete()
                                 pos.snapTo(1f)
                                 pressScale.snapTo(1f)
-                                hint = "SLIDE TO EXIT"
-                                hintAlpha.snapTo(1f)
+                            } else if (travelled <= 0.18f) {
+                                pos.animateTo(1f, tween(110, easing = EaseFast))
                             } else {
                                 pos.animateTo(1f, tween(300, easing = EaseA))
-                                pressScale.animateTo(1f, tween(180, easing = Overshoot25))
-                                hint = "SLIDE TO EXIT"
-                                delay(420)
-                                hintAlpha.animateTo(1f, tween(200, easing = EaseA))
                             }
                         }
                     }
@@ -980,7 +1051,7 @@ private fun SlideToExit(
 
 /** `blockValigia`: bag pill (48 dp cells, 6 dp padding) + the phone circle. */
 @Composable
-private fun BlockBar(prefs: Prefs) {
+private fun BlockBar(prefs: Prefs, onBagTap: () -> Unit) {
     val context = LocalContext.current
     val haptics = rememberKaizenHaptics()
     val hapticsEnabled = LocalKaizenHaptics.current
@@ -1000,7 +1071,21 @@ private fun BlockBar(prefs: Prefs) {
                     .height(64.dp)
                     .clip(RoundedCornerShape(32.dp))
                     .background(BlockBarSurface)
-                    .padding(horizontal = 6.dp),
+                    .padding(horizontal = 6.dp)
+                    // HomeActivity.f2(): the pill itself also carries listener s(14), which
+                    // toggles the valigiaInfo hint card.
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown()
+                            var released = false
+                            while (!released) {
+                                val event = awaitPointerEvent()
+                                released = event.changes.none { it.pressed }
+                            }
+                            if (hapticsEnabled) haptics.tap()
+                            onBagTap()
+                        }
+                    },
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 for (pkg in packages) {
@@ -1011,7 +1096,7 @@ private fun BlockBar(prefs: Prefs) {
                             .clip(RoundedCornerShape(12.dp))
                             .pointerInput(pkg) {
                                 awaitEachGesture {
-                                    awaitFirstDown(requireUnconsumed = false)
+                                    awaitFirstDown(requireUnconsumed = false).consume()
                                     var released = false
                                     while (!released) {
                                         val event = awaitPointerEvent()
@@ -1049,13 +1134,14 @@ private fun BlockBar(prefs: Prefs) {
                                     .size(28.dp)
                                     .pointerInput(Unit) {
                                         awaitEachGesture {
-                                            awaitFirstDown(requireUnconsumed = false)
+                                            awaitFirstDown(requireUnconsumed = false).consume()
                                             var released = false
                                             while (!released) {
                                                 val event = awaitPointerEvent()
                                                 released = event.changes.none { it.pressed }
                                             }
                                             if (hapticsEnabled) haptics.tap()
+                                            onBagTap()
                                         }
                                     }
                             )

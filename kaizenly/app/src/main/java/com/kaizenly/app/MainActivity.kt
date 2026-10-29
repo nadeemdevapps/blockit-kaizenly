@@ -97,7 +97,11 @@ private fun KaizenlyRoot() {
     }
 
     val showOnboarding = !prefs.onboardingDone || showTour
-    val showCelebration = !lockState.active && prefs.celebrationPending
+    // `revision` is a key so that clearing celebrationPending (or any other pref write)
+    // invalidates this composition; otherwise nothing reads the counter while the
+    // celebration is on screen and the flag change would be invisible.
+    val celebrationPending = remember(lockState, revision) { prefs.celebrationPending }
+    val showCelebration = !lockState.active && celebrationPending
 
     KaizenlyTheme(themeMode = prefs.themeMode) {
         CompositionLocalProvider(LocalKaizenHaptics provides prefs.haptics) {
