@@ -794,6 +794,7 @@ fun SlideToAction(
         ) {
             Box(
                 Modifier
+                    .align(Alignment.CenterStart)
                     .padding(start = 8.dp)
                     .offset(x = with(density) { (offset.value * travel).toDp() })
                     .size(handleWidth, 56.dp)

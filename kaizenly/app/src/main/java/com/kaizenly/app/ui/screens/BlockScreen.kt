@@ -94,6 +94,7 @@ import kotlinx.coroutines.withContext
 import java.util.Date
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -149,6 +150,97 @@ fun BlockSessionScreen(
     val infoAlpha = remember { Animatable(0f) }
     val infoShift = remember { Animatable(24f) }
 
+    // Idle "rest" mode, verified in HomeActivity.T() -> z8.t case 27:
+    // 3 s without a touch fades ten chrome views out (600 ms), drops the window
+    // brightness to 2 %, hides the system bars and lets timerGlass + secBox drift
+    // on a 9 s loop (9 dp, 1.5 s start delay, 1.3 s amplitude ramp).
+    var idle by remember { mutableStateOf(false) }
+    var touchTick by remember { mutableIntStateOf(0) }
+    val chromeAlpha by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (idle) 0f else 1f,
+        animationSpec = tween(if (idle) 600 else 280, easing = EaseFast),
+        label = "blockChrome"
+    )
+    var timerDx by remember { mutableFloatStateOf(0f) }
+    var timerDy by remember { mutableFloatStateOf(0f) }
+    var secDx by remember { mutableFloatStateOf(0f) }
+    var secDy by remember { mutableFloatStateOf(0f) }
+
+    // T(): the 3 s idle timer restarts on every user interaction.
+    LaunchedEffect(touchTick) {
+        idle = false
+        delay(3000)
+        idle = true
+    }
+
+    // z8.t case 27: two circles, phase 0 and 2*phase+1, radius 9 dp.
+    LaunchedEffect(idle) {
+        if (!idle) {
+            timerDx = 0f
+            timerDy = 0f
+            secDx = 0f
+            secDy = 0f
+            return@LaunchedEffect
+        }
+        val radius = with(density) { 9.dp.toPx() }
+        val startedAt = withFrameNanos { it }
+        while (true) {
+            val frame = withFrameNanos { it }
+            val elapsed = (frame - startedAt) / 1_000_000f
+            val ramp = ((elapsed - 1500f) / 1300f).coerceIn(0f, 1f)
+            val amp = (3f - 2f * ramp) * ramp * ramp * radius
+            val phase = if (elapsed <= 1500f) {
+                0f
+            } else {
+                ((elapsed - 1500f) % 9000f) / 9000f * 2f * PI.toFloat()
+            }
+            timerDx = sin(phase) * amp
+            timerDy = cos(phase) * amp
+            secDx = sin(phase * 2f + 1f) * amp
+            secDy = cos(phase * 2f + 1f) * amp
+        }
+    }
+
+    // x0(0.02f) / x0(-1) + Z1(true/false): brightness and system bars follow idle.
+    val activity = remember(context) { context.findActivity() }
+    LaunchedEffect(idle) {
+        val window = activity?.window ?: return@LaunchedEffect
+        try {
+            val lp = window.attributes
+            lp.screenBrightness =
+                if (idle) 0.02f else android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            window.attributes = lp
+        } catch (_: Throwable) {
+            // Some OEMs refuse the override; the fade still happens.
+        }
+        try {
+            val controller = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+            controller.systemBarsBehavior =
+                androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (idle) {
+                controller.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            } else {
+                controller.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            }
+        } catch (_: Throwable) {
+            // No insets controller on this device.
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            try {
+                val window = activity?.window ?: return@onDispose
+                val lp = window.attributes
+                lp.screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                window.attributes = lp
+                androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+                    .show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            } catch (_: Throwable) {
+                // Nothing to restore.
+            }
+        }
+    }
+
     // HomeActivity.i1(boolean): denying a parachute shakes the chute card (5 dp for the
     // extend card, 8 dp for the slide) and flashes it to #1E1C1A and back.
     val chuteShakeX = remember { Animatable(0f) }
@@ -177,6 +269,9 @@ fun BlockSessionScreen(
         onDispose { Soundscape.stop() }
     }
 
+    // h9.c.f(int,int): the sound thins out over the last 15 s of the session.
+    LaunchedEffect(remaining) { Soundscape.setRemainingSeconds(remaining.toInt()) }
+
     // valigiaInfo: 320 ms fade + rise, dismisses itself after 6 s with 240 ms EaseIn.
     LaunchedEffect(bagInfo) {
         if (!bagInfo) return@LaunchedEffect
@@ -194,6 +289,15 @@ fun BlockSessionScreen(
         Modifier
             .fillMaxSize()
             .background(Color.Black)
+            // onUserInteraction(): every touch wakes the chrome and restarts T().
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                        touchTick++
+                    }
+                }
+            }
     ) {
         val width = maxWidth
         // SquareContainer(0.86) minus the 12 dp blockMiddle inset (HomeActivity D0).
@@ -209,7 +313,8 @@ fun BlockSessionScreen(
             PixelWordmark(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
-                    .width(114.dp),
+                    .width(114.dp)
+                    .graphicsLayer { alpha = chromeAlpha },
                 height = 20.dp,
                 color = Color.White,
                 accent = Color.White,
@@ -225,6 +330,10 @@ fun BlockSessionScreen(
                     .fillMaxWidth()
                     .weight(1f)
                     .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 12.dp)
+                    .graphicsLayer {
+                        translationX = timerDx
+                        translationY = timerDy
+                    }
             )
             // glass_content_gap
             Spacer(Modifier.height(12.dp))
@@ -237,7 +346,13 @@ fun BlockSessionScreen(
             ) {
                 Column(Modifier.width(leftWidth).fillMaxHeight()) {
                     BlockCard(
-                        Modifier.fillMaxWidth().height(leftWidth),
+                        Modifier
+                            .fillMaxWidth()
+                            .height(leftWidth)
+                            .graphicsLayer {
+                                translationX = secDx
+                                translationY = secDy
+                            },
                         color = BlockCardColor,
                         radius = 24.dp
                     ) {
@@ -245,7 +360,14 @@ fun BlockSessionScreen(
                     }
                     Spacer(Modifier.height(6.dp))
                     Column(Modifier.fillMaxWidth().weight(1f)) {
-                        BlockCard(Modifier.fillMaxWidth().weight(1f), color = BlockCardColor, radius = 24.dp) {
+                        BlockCard(
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .graphicsLayer { alpha = chromeAlpha },
+                            color = BlockCardColor,
+                            radius = 24.dp
+                        ) {
                             EndsContent(endAt = state.endAt)
                         }
                         Spacer(Modifier.height(6.dp))
@@ -253,7 +375,10 @@ fun BlockSessionScreen(
                             Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
-                                .graphicsLayer { translationX = chuteShakeX.value },
+                                .graphicsLayer {
+                                    translationX = chuteShakeX.value
+                                    alpha = chromeAlpha
+                                },
                             color = lerp(
                                 if (prefs.parachutes > 0) BlockCardColor else Color(0x591E1C1A),
                                 BlockCardColor,
@@ -279,13 +404,19 @@ fun BlockSessionScreen(
                             onExtend(15)
                         },
                         onReject = { nudgeChute(false) },
-                        modifier = Modifier.fillMaxWidth().height(leftWidth)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(leftWidth)
+                            .graphicsLayer { alpha = chromeAlpha }
                     )
                     Spacer(Modifier.height(6.dp))
                     SoundCard(
                         prefs = prefs,
                         onLocked = { soundsLocked = true },
-                        modifier = Modifier.fillMaxWidth().weight(1f)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .graphicsLayer { alpha = chromeAlpha }
                     )
                 }
             }
@@ -307,10 +438,15 @@ fun BlockSessionScreen(
                     .fillMaxWidth()
                     .height(72.dp)
                     .padding(horizontal = 12.dp)
+                    .graphicsLayer { alpha = chromeAlpha }
             )
             Spacer(Modifier.height(12.dp))
 
-            BlockBar(prefs = prefs, onBagTap = { bagInfo = true })
+            BlockBar(
+                prefs = prefs,
+                onBagTap = { bagInfo = true },
+                modifier = Modifier.graphicsLayer { alpha = chromeAlpha }
+            )
             Spacer(Modifier.height(16.dp))
         }
 
@@ -1051,7 +1187,11 @@ private fun SlideToExit(
 
 /** `blockValigia`: bag pill (48 dp cells, 6 dp padding) + the phone circle. */
 @Composable
-private fun BlockBar(prefs: Prefs, onBagTap: () -> Unit) {
+private fun BlockBar(
+    prefs: Prefs,
+    onBagTap: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val haptics = rememberKaizenHaptics()
     val hapticsEnabled = LocalKaizenHaptics.current
@@ -1060,7 +1200,7 @@ private fun BlockBar(prefs: Prefs, onBagTap: () -> Unit) {
     val packages = slots.take(visible).filter { it.isNotBlank() }
 
     Box(
-        Modifier
+        modifier
             .fillMaxWidth()
             .height(80.dp),
         contentAlignment = Alignment.Center
@@ -1204,3 +1344,13 @@ private fun DashedSlot(modifier: Modifier = Modifier) {
 private fun Modifier.graphicsLayerScale(value: Float) = this.then(
     graphicsLayer(scaleX = value, scaleY = value)
 )
+
+/** Unwraps the Activity that hosts this composition (window brightness + insets). */
+private fun android.content.Context.findActivity(): android.app.Activity? {
+    var current: android.content.Context? = this
+    while (current is android.content.ContextWrapper) {
+        if (current is android.app.Activity) return current
+        current = current.baseContext
+    }
+    return current as? android.app.Activity
+}

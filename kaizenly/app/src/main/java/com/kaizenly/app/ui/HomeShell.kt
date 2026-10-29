@@ -73,6 +73,7 @@ fun HomeShell(
     onStartSession: (Int) -> Unit,
     onBuyParachutes: (Int, Int) -> Unit,
     onRoutineChanged: () -> Unit,
+    initialMinutes: Int? = null,
     modifier: Modifier = Modifier,
 ) {
     val c = LocalKaizenColors.current
@@ -91,7 +92,11 @@ fun HomeShell(
         streak = repo.currentStreak()
     }
 
-    var minutes by rememberSaveable { mutableIntStateOf(45) }
+    var minutes by rememberSaveable { mutableIntStateOf(initialMinutes ?: 45) }
+    // The preset widget opens the app with its timer; apply it when it changes.
+    LaunchedEffect(initialMinutes) {
+        if (initialMinutes != null && initialMinutes in 1..720) minutes = initialMinutes
+    }
     var customEditor by rememberSaveable { mutableStateOf(false) }
     var pendingStart by remember { mutableStateOf<Int?>(null) }
 

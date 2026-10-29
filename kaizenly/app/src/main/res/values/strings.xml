@@ -19,6 +19,9 @@
     <string name="notif_pre_text">Bag %1$d ka routine 5 minute me shuru hoga.</string>
     <string name="notif_channel_streak">Streak reminders</string>
     <string name="notif_channel_streak_desc">An evening nudge if today has no session yet.</string>
+    <string name="widget_preset_title">Start a session</string>
+    <string name="widget_streak_title">Your streak at a glance</string>
+
     <string name="notif_streak_title">Time to build</string>
     <string name="notif_streak_text">Five minutes of session lay today\'s block.</string>
 </resources>

@@ -32,6 +32,7 @@ import com.kaizenly.app.engine.RoutineScheduler
 import com.kaizenly.app.ui.HomeShell
 import com.kaizenly.app.ui.screens.BlockSessionScreen
 import com.kaizenly.app.ui.screens.CelebrationScreen
+import com.kaizenly.app.ui.screens.InfoScreen
 import com.kaizenly.app.ui.screens.OnboardingScreen
 import com.kaizenly.app.ui.screens.PremiumScreen
 import com.kaizenly.app.ui.screens.ProfileSheet
@@ -43,28 +44,82 @@ import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
 
+    companion object {
+        /** Widget: open the app with this timer preselected. */
+        const val EXTRA_SET_TIMER_MINUTES = "set_timer_minutes"
+
+        /** Widget: start a session with this duration right away (overlay in a later loop). */
+        const val EXTRA_START_SESSION_MINUTES = "start_session_minutes"
+    }
+
+    private var timerExtra by mutableStateOf<Int?>(null)
+    private var startExtra by mutableStateOf<Int?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         LockManager.init(this)
         enableEdgeToEdge()
+        consumeIntent(intent)
         setContent {
-            KaizenlyRoot()
+            KaizenlyRoot(
+                initialMinutes = timerExtra,
+                startMinutes = startExtra,
+                onExtrasConsumed = {
+                    timerExtra = null
+                    startExtra = null
+                }
+            )
+        }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        consumeIntent(intent)
+    }
+
+    private fun consumeIntent(intent: android.content.Intent?) {
+        if (intent == null) return
+        val timer = intent.getIntExtra(EXTRA_SET_TIMER_MINUTES, 0)
+        if (timer > 0) {
+            timerExtra = timer
+            intent.removeExtra(EXTRA_SET_TIMER_MINUTES)
+        }
+        val start = intent.getIntExtra(EXTRA_START_SESSION_MINUTES, 0)
+        if (start > 0) {
+            startExtra = start
+            intent.removeExtra(EXTRA_START_SESSION_MINUTES)
         }
     }
 
     override fun onResume() {
         super.onResume()
         if (LockManager.isActive()) LockManager.ensureRunning()
+        com.kaizenly.app.widget.StreakWidgetProvider.refresh(this)
+        com.kaizenly.app.widget.PresetWidgetProvider.refresh(this)
     }
 }
 
-private enum class Sheet { NONE, SETTINGS, PROFILE, PREMIUM }
+private enum class Sheet { NONE, SETTINGS, PROFILE, PREMIUM, INFO }
 
 @Composable
-private fun KaizenlyRoot() {
+private fun KaizenlyRoot(
+    initialMinutes: Int? = null,
+    startMinutes: Int? = null,
+    onExtrasConsumed: () -> Unit = {},
+) {
     val context = LocalContext.current
     val prefs = remember { Prefs.get(context) }
     val lockState by LockManager.state.collectAsState()
+
+    // Widget "play": start the preset right away (blockit shows a 5 s countdown
+    // overlay first; that overlay is a later loop).
+    LaunchedEffect(startMinutes) {
+        if (startMinutes != null) {
+            if (startMinutes > 0 && !LockManager.isActive()) LockManager.start(startMinutes)
+            onExtrasConsumed()
+        }
+    }
 
     var revision by remember { mutableIntStateOf(0) }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -171,7 +226,8 @@ private fun KaizenlyRoot() {
                             onRoutineChanged = {
                                 RoutineScheduler.rescheduleAll(context)
                                 revision++
-                            }
+                            },
+                            initialMinutes = initialMinutes
                         )
 
                         when (sheet) {
@@ -182,7 +238,12 @@ private fun KaizenlyRoot() {
                                     premiumTab = 0
                                     sheet = Sheet.PREMIUM
                                 },
-                                onRevision = { revision++ }
+                                onRevision = { revision++ },
+                                onInfo = { sheet = Sheet.INFO }
+                            )
+
+                            Sheet.INFO -> InfoScreen(
+                                onClose = { sheet = Sheet.NONE }
                             )
 
                             Sheet.PROFILE -> ProfileSheet(

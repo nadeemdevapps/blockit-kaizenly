@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="widget_root" type="id" />
+    <item name="widget_hero" type="id" />
+    <item name="widget_hero_digits" type="id" />
+    <item name="widget_hero_lock" type="id" />
+    <item name="widget_preset_column" type="id" />
+    <item name="widget_preset1" type="id" />
+    <item name="widget_preset1_text" type="id" />
+    <item name="widget_preset2" type="id" />
+    <item name="widget_preset2_text" type="id" />
+    <item name="widget_preset3" type="id" />
+    <item name="widget_preset3_text" type="id" />
+    <item name="widget_add_box" type="id" />
+    <item name="widget_add_icon" type="id" />
+    <item name="widget_play_box" type="id" />
+    <item name="widget_play_icon" type="id" />
+    <item name="widget_streak_root" type="id" />
+    <item name="widget_streak_quiet" type="id" />
+    <item name="widget_streak_ink" type="id" />
+    <item name="widget_streak_accent" type="id" />
+    <item name="widget_streak_accent_dim" type="id" />
+</resources>
