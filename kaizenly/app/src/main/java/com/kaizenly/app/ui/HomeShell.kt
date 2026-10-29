@@ -58,6 +58,7 @@ import com.kaizenly.app.ui.screens.BagsScreen
 import com.kaizenly.app.ui.screens.RoutinesScreen
 import com.kaizenly.app.ui.screens.SessionScreen
 import com.kaizenly.app.ui.screens.StatsScreen
+import com.kaizenly.app.ui.screens.TowerScreen
 import com.kaizenly.app.ui.theme.LocalKaizenColors
 import com.kaizenly.app.ui.theme.LocalKaizenHaptics
 import kotlinx.coroutines.launch
@@ -99,15 +100,17 @@ fun HomeShell(
     }
     var customEditor by rememberSaveable { mutableStateOf(false) }
     var pendingStart by remember { mutableStateOf<Int?>(null) }
+    var showTower by rememberSaveable { mutableStateOf(false) }
 
-    Column(modifier.fillMaxSize().background(c.background)) {
-        TopBar(
-            streak = streak,
-            parachutes = prefs.parachutes,
-            onStreak = {
-                if (hapticsEnabled) haptics.tap()
-                scope.launch { pager.animateScrollToPage(3) }
-            },
+    Box(modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().background(c.background)) {
+            TopBar(
+                streak = streak,
+                parachutes = prefs.parachutes,
+                onStreak = {
+                    if (hapticsEnabled) haptics.tap()
+                    showTower = true
+                },
             onSupply = {
                 if (hapticsEnabled) haptics.tap()
                 scope.launch { pager.animateScrollToPage(1) }
@@ -210,6 +213,12 @@ fun HomeShell(
             }
         )
     }
+
+    TowerScreen(
+        visible = showTower,
+        onBack = { showTower = false }
+    )
+}
 }
 
 // ------------------------------------------------------------------ top bar

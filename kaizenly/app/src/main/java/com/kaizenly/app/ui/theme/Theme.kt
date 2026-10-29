@@ -3,6 +3,7 @@
 package com.kaizenly.app.ui.theme
 
 import android.os.Build
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -51,6 +52,13 @@ data class KaizenColors(
 
 /** `colorOnPrimaryContainer` (#471602) — text/icon on an accent-filled pill or card. */
 val OnAccent = Color(0xFF471602)
+
+// a9.a path interpolators from blockit.
+val EaseA = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+val EaseFast = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+val EaseIn = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
+val Overshoot25 = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
+val Overshoot30 = CubicBezierEasing(0.30f, 1.72f, 0.56f, 1f)
 
 private val Dark = KaizenColors(
     dark = true,

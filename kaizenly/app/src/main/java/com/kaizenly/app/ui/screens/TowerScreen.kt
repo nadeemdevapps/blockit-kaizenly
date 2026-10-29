@@ -1,0 +1,539 @@
+package com.kaizenly.app.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.kaizenly.app.R
+import com.kaizenly.app.core.Prefs
+import com.kaizenly.app.core.TimeUtils
+import com.kaizenly.app.data.SessionRepository
+import com.kaizenly.app.ui.components.KaizenBottomSheet
+import com.kaizenly.app.ui.components.SheetArtCard
+import com.kaizenly.app.ui.components.SheetPrimaryButton
+import com.kaizenly.app.ui.components.SheetTitleBody
+import com.kaizenly.app.ui.components.rememberKaizenHaptics
+import com.kaizenly.app.ui.theme.EaseFast
+import com.kaizenly.app.ui.theme.LocalKaizenColors
+import com.kaizenly.app.ui.theme.LocalKaizenHaptics
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+
+data class TowerData(
+    val streak: Int = 0,
+    val bestStreak: Int = 0,
+    val totalMinutes: Int = 0,
+    val totalDays: Int = 0,
+    val avgMinutesPerDay: Int = 0,
+    val bestDayMinutes: Int = 0,
+    val reserves: Int = 0,
+    val completedDates: List<String> = emptyList(),
+    val todayMet: Boolean = false,
+)
+
+/**
+ * The Tower screen rebuilt from blockit's `_activity_tower.xml` + `it.mirko.widget.n2`:
+ *  - Fullscreen `colorSurface` container
+ *  - Top bar (height 68 dp): `towerRecordPill` (40 dp radius) with back arrow, optional scrolled count,
+ *    and reserve blocks; plus 46x68 dp `?` help button (opens "The Tower" explainer sheet)
+ *  - Header:
+ *      - If streak == 0: 24x24 dp accent square (`towerEmptyDot`) + "Place your first block" (16 sp)
+ *      - If streak > 0: Large tile count + "DAYS IN A ROW" (11 sp bold letterSpacing 0.2)
+ *  - Visual floors (`towerFloors`): 7 blocks per floor (1 floor = 1 week), bottom to top
+ *  - 2x2 stats grid footer:
+ *      - BEST DAY: 84 dp card, 24 sp bold time, "BEST DAY" (9 sp letterSpacing 0.14)
+ *      - TOTAL TIME: 84 dp card, 24 sp bold time, "TOTAL TIME" (9 sp)
+ *      - AVG MIN/DAY: 84 dp card, 24 sp bold time, "AVG MIN/DAY" (9 sp)
+ *      - TALLEST TOWER: 84 dp card, 24 sp bold streak, "TALLEST TOWER" (9 sp)
+ */
+@Composable
+fun TowerScreen(
+    visible: Boolean,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (!visible) return
+
+    val c = LocalKaizenColors.current
+    val haptics = rememberKaizenHaptics()
+    val hapticsEnabled = LocalKaizenHaptics.current
+    val context = LocalContext.current
+    val prefs = remember { Prefs.get(context) }
+    val repo = remember { SessionRepository(context) }
+
+    var data by remember { mutableStateOf(TowerData()) }
+    var showHelp by remember { mutableStateOf(false) }
+
+    LaunchedEffect(visible) {
+        if (!visible) return@LaunchedEffect
+        val all = repo.allSessions()
+        val currentStreak = repo.currentStreak()
+
+        val dayGroups = all.groupBy { it.day }
+        val dayMinutes = dayGroups.mapValues { (_, sessions) ->
+            (sessions.sumOf { it.actualSeconds } / 60).toInt()
+        }
+
+        val totalMinutes = dayMinutes.values.sum()
+        val totalDays = dayMinutes.size
+        val avgMin = if (totalDays > 0) totalMinutes / totalDays else 0
+        val bestDayMin = dayMinutes.values.maxOrNull() ?: 0
+
+        val todayKey = TimeUtils.dayKey()
+        val todaySeconds = repo.secondsToday()
+        val todayMet = todaySeconds >= 300 // 5 minutes standard streak target
+
+        val savedBestStreak = prefs.bestStreak
+        val bestStreak = maxOf(savedBestStreak, currentStreak)
+        if (bestStreak > savedBestStreak) {
+            prefs.bestStreak = bestStreak
+        }
+
+        // Calculate active streak dates
+        val todayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val streakDates = mutableListOf<String>()
+        val cal = Calendar.getInstance()
+        for (i in 0 until currentStreak) {
+            streakDates.add(todayFormat.format(cal.time))
+            cal.add(Calendar.DAY_OF_YEAR, -1)
+        }
+
+        data = TowerData(
+            streak = currentStreak,
+            bestStreak = bestStreak,
+            totalMinutes = totalMinutes,
+            totalDays = totalDays,
+            avgMinutesPerDay = avgMin,
+            bestDayMinutes = bestDayMin,
+            reserves = minOf(3, currentStreak / 10),
+            completedDates = streakDates,
+            todayMet = todayMet,
+        )
+    }
+
+    BackHandler(enabled = visible) {
+        if (showHelp) {
+            showHelp = false
+        } else {
+            onBack()
+        }
+    }
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(androidx.compose.animation.core.tween(240, easing = EaseFast)) +
+                slideInVertically(androidx.compose.animation.core.tween(300, easing = EaseFast)) { it / 6 },
+        exit = fadeOut(androidx.compose.animation.core.tween(200, easing = EaseFast)) +
+                slideOutVertically(androidx.compose.animation.core.tween(240, easing = EaseFast)) { it / 6 },
+        modifier = modifier.fillMaxSize()
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(c.background)
+        ) {
+            val scrollState = rememberScrollState()
+
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scrollState)
+                    .padding(top = 100.dp, bottom = 40.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Spacer(Modifier.height(20.dp))
+
+                // Top total / empty badge
+                if (data.streak <= 0) {
+                    Box(
+                        Modifier
+                            .size(24.dp)
+                            .background(c.accent, RoundedCornerShape(2.dp))
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    Text(
+                        text = "Place your first block",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Normal,
+                        letterSpacing = 0.01.sp,
+                        color = c.cream,
+                        textAlign = TextAlign.Center
+                    )
+                } else {
+                    // Large streak count
+                    Text(
+                        text = data.streak.toString(),
+                        fontSize = 64.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (data.todayMet) c.accent else c.cream,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = "DAYS IN A ROW",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.2.sp,
+                        color = c.creamVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+
+                Spacer(Modifier.height(28.dp))
+
+                // Tower Floors (7 blocks per row)
+                if (data.streak > 0) {
+                    val floors = maxOf(1, (data.streak + 6) / 7)
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        for (floor in (floors - 1) downTo 0) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                                modifier = Modifier.padding(vertical = 3.dp)
+                            ) {
+                                // Floor label for every 6th floor (blockit: `(floor + 1) * 7`)
+                                val floorNumber = (floor + 1) * 7
+                                if ((floor + 1) % 6 == 0) {
+                                    Text(
+                                        text = floorNumber.toString(),
+                                        fontSize = 10.sp,
+                                        color = c.creamVariant,
+                                        modifier = Modifier.width(32.dp),
+                                        textAlign = TextAlign.Center
+                                    )
+                                } else {
+                                    Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) {
+                                        Box(
+                                            Modifier
+                                                .size(width = 8.dp, height = 2.dp)
+                                                .background(c.surfaceVariant)
+                                        )
+                                    }
+                                }
+
+                                Spacer(Modifier.width(8.dp))
+
+                                for (col in 0 until 7) {
+                                    val blockIndex = floor * 7 + col
+                                    val isFilled = blockIndex < data.streak
+                                    val isToday = blockIndex == data.streak - 1 && data.todayMet
+
+                                    Box(
+                                        Modifier
+                                            .padding(3.dp)
+                                            .size(28.dp)
+                                            .clip(RoundedCornerShape(3.dp))
+                                            .background(
+                                                when {
+                                                    isToday -> c.accent
+                                                    isFilled -> c.cream
+                                                    else -> c.surfaceVariant.copy(alpha = 0.4f)
+                                                }
+                                            )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(28.dp))
+
+                // 2x2 Stats Grid Footer (_activity_tower.xml `towerStatsFooter`)
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                ) {
+                    // Row 1: BEST DAY & TOTAL TIME
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        TowerStatCard(
+                            value = formatTowerMinutes(data.bestDayMinutes),
+                            label = "BEST DAY",
+                            valueColor = c.cream,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TowerStatCard(
+                            value = formatTowerMinutes(data.totalMinutes),
+                            label = "TOTAL TIME",
+                            valueColor = c.cream,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+
+                    // Row 2: AVG MIN/DAY & TALLEST TOWER
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        TowerStatCard(
+                            value = "${data.avgMinutesPerDay}m",
+                            label = "AVG MIN/DAY",
+                            valueColor = c.cream,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TowerStatCard(
+                            value = data.bestStreak.toString(),
+                            label = "TALLEST TOWER",
+                            valueColor = c.accent,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(40.dp))
+            }
+
+            // Top Bar (Float above scroll view, padding 16 dp)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .height(68.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Record Pill (40 dp radius)
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .height(68.dp)
+                        .clip(RoundedCornerShape(40.dp))
+                        .background(c.surfaceBright)
+                        .padding(start = 6.dp, end = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Back button
+                    Box(
+                        Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .clickable {
+                                if (hapticsEnabled) haptics.tap()
+                                onBack()
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_chevron_left),
+                            contentDescription = "Back",
+                            tint = c.cream,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+
+                    Spacer(Modifier.width(8.dp))
+
+                    // Scrolled streak indicator
+                    if (scrollState.value > 120 && data.streak > 0) {
+                        Text(
+                            text = "${data.streak} DAYS",
+                            color = c.cream,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f)
+                        )
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
+
+                    // Reserve blocks box
+                    if (data.reserves > 0) {
+                        Row(
+                            Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(c.surfaceVariant)
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_reserve),
+                                contentDescription = null,
+                                tint = c.creamVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            for (i in 0 until 3) {
+                                Box(
+                                    Modifier
+                                        .padding(horizontal = 2.dp)
+                                        .size(8.dp)
+                                        .clip(RoundedCornerShape(1.dp))
+                                        .background(if (i < data.reserves) c.accent else c.creamVariant.copy(alpha = 0.3f))
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.width(10.dp))
+
+                // Help Button '?'
+                Box(
+                    Modifier
+                        .size(width = 46.dp, height = 68.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(c.surfaceBright)
+                        .clickable {
+                            if (hapticsEnabled) haptics.tap()
+                            showHelp = true
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "?",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = c.creamVariant
+                    )
+                }
+            }
+
+            // Tower Info Bottom Sheet
+            TowerHelpSheet(
+                visible = showHelp,
+                onDismiss = { showHelp = false }
+            )
+        }
+    }
+}
+
+@Composable
+private fun TowerStatCard(
+    value: String,
+    label: String,
+    valueColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val c = LocalKaizenColors.current
+    Box(
+        modifier
+            .height(84.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(c.surfaceBright),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = value,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                color = valueColor
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = label,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.14.sp,
+                color = c.creamVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun TowerHelpSheet(
+    visible: Boolean,
+    onDismiss: () -> Unit,
+) {
+    val c = LocalKaizenColors.current
+
+    KaizenBottomSheet(
+        visible = visible,
+        onDismiss = onDismiss
+    ) {
+        // Decorative bricks card
+        SheetArtCard {
+            Canvas(Modifier.size(width = 120.dp, height = 70.dp)) {
+                val blockW = size.width / 5f
+                val blockH = size.height / 3f
+                val gap = 3.dp.toPx()
+                for (r in 0 until 3) {
+                    for (col in 0 until 4) {
+                        val isAccent = (r + col) % 3 == 0
+                        drawRoundRect(
+                            color = if (isAccent) c.accent else c.cream.copy(alpha = 0.7f),
+                            topLeft = Offset(col * blockW + (if (r % 2 == 1) blockW / 2f else 0f), r * blockH),
+                            size = Size(blockW - gap, blockH - gap),
+                            cornerRadius = CornerRadius(2.dp.toPx())
+                        )
+                    }
+                }
+            }
+        }
+
+        SheetTitleBody(
+            title = "The Tower",
+            body = "Every day with at least five minutes of session lays a block. Seven blocks make a floor, and the floors become your tower. If you skip a day the tower falls: a reserve block can save it.\n\nAt each floor you unlock a new element of the tower, and after each block you can share a view of your construction with friends."
+        )
+
+        Spacer(Modifier.height(24.dp))
+
+        SheetPrimaryButton(
+            text = "Got it",
+            onClick = onDismiss
+        )
+    }
+}
+
+private fun formatTowerMinutes(minutes: Int): String {
+    val h = minutes / 60
+    val m = minutes % 60
+    return if (h <= 0) "${m}m" else "${h}h ${m}m"
+}

@@ -10,13 +10,13 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,11 +36,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kaizenly.app.core.Permissions
 import com.kaizenly.app.ui.theme.EaseFast
 import com.kaizenly.app.ui.theme.LocalKaizenColors
 import kotlinx.coroutines.launch
@@ -62,57 +64,61 @@ fun KaizenBottomSheet(
     onDismiss: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (!visible) return
+
     val c = LocalKaizenColors.current
     val scope = rememberCoroutineScope()
     val drag = remember { Animatable(0f) }
     val dismissThreshold = with(LocalDensity.current) { 96.dp.toPx() }
 
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(tween(220, easing = EaseFast)),
-        exit = fadeOut(tween(180, easing = EaseFast))
-    ) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.5f))
-                .pointerInput(Unit) {
-                    detectTapGesturesCompat { onDismiss() }
-                }
-        )
-    }
-
-    AnimatedVisibility(
-        visible = visible,
-        enter = slideInVertically(tween(320, easing = EaseFast)) { it },
-        exit = slideOutVertically(tween(220, easing = EaseFast)) { it }
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .align(Alignment.BottomCenter)
-                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                .background(c.sheet)
-                .navigationBarsPadding()
-                .draggable(
-                    orientation = Orientation.Vertical,
-                    state = rememberDraggableState { delta ->
-                        scope.launch { drag.snapTo((drag.value + delta).coerceAtLeast(0f)) }
-                    },
-                    onDragStopped = { velocity ->
-                        if (drag.value > dismissThreshold || velocity > 900f) {
-                            onDismiss()
-                        }
-                        scope.launch {
-                            drag.animateTo(0f, tween(220, easing = EaseFast))
-                        }
-                    }
-                )
-                .padding(bottom = drag.value.toInt().dp)
-                .padding(start = 24.dp, end = 24.dp, bottom = 24.dp)
+    Box(Modifier.fillMaxSize()) {
+        AnimatedVisibility(
+            visible = visible,
+            enter = fadeIn(tween(220, easing = EaseFast)),
+            exit = fadeOut(tween(180, easing = EaseFast))
         ) {
-            SheetHandle()
-            content()
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.5f))
+                    .pointerInput(Unit) {
+                        detectTapGestures { onDismiss() }
+                    }
+            )
+        }
+
+        AnimatedVisibility(
+            visible = visible,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically(tween(320, easing = EaseFast)) { it },
+            exit = slideOutVertically(tween(220, easing = EaseFast)) { it }
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                    .background(c.sheet)
+                    .navigationBarsPadding()
+                    .draggable(
+                        orientation = Orientation.Vertical,
+                        state = rememberDraggableState { delta ->
+                            scope.launch { drag.snapTo((drag.value + delta).coerceAtLeast(0f)) }
+                        },
+                        onDragStopped = { velocity ->
+                            if (drag.value > dismissThreshold || velocity > 900f) {
+                                onDismiss()
+                            }
+                            scope.launch {
+                                drag.animateTo(0f, tween(220, easing = EaseFast))
+                            }
+                        }
+                    )
+                    .padding(bottom = drag.value.toInt().dp)
+                    .padding(start = 24.dp, end = 24.dp, bottom = 24.dp)
+            ) {
+                SheetHandle()
+                content()
+            }
         }
     }
 }
@@ -138,7 +144,7 @@ private fun SheetHandle() {
 @Composable
 fun SheetArtCard(
     modifier: Modifier = Modifier,
-    content: @Composable BoxScopeCompat.() -> Unit,
+    content: @Composable BoxScope.() -> Unit,
 ) {
     val c = LocalKaizenColors.current
     Box(
@@ -150,13 +156,8 @@ fun SheetArtCard(
             .padding(12.dp),
         contentAlignment = Alignment.Center
     ) {
-        BoxScopeCompat(this).content()
+        content()
     }
-}
-
-/** Small holder so callers can use `Alignment` without importing BoxScope. */
-class BoxScopeCompat(val box: Box) {
-    val alignment: Alignment get() = Alignment.Center
 }
 
 /** Tile art: 5 x 5 pixel shield, the guardian mark used by the accessibility sheet. */
@@ -224,7 +225,7 @@ fun SheetPrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = M
             .height(48.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(c.cream)
-            .pointerInput(Unit) { detectTapGesturesCompat { onClick() } },
+            .pointerInput(Unit) { detectTapGestures { onClick() } },
         contentAlignment = Alignment.Center
     ) {
         Text(text, color = c.background, fontSize = 16.sp, fontWeight = FontWeight.Medium)
@@ -239,15 +240,102 @@ fun SheetSecondaryButton(text: String, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .height(48.dp)
-            .pointerInput(Unit) { detectTapGesturesCompat { onClick() } },
+            .pointerInput(Unit) { detectTapGestures { onClick() } },
         contentAlignment = Alignment.Center
     ) {
         Text(text, color = c.creamVariant, fontSize = 14.sp)
     }
 }
 
-private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.detectTapGesturesCompat(
-    onTap: () -> Unit
+/**
+ * Accessibility permission sheet mirroring blockit's `_sheet_permission.xml` + `z8.s2`:
+ *  - 64x64 dp icon container with `GuardianTileArt` in accent
+ *  - 24 sp bold title: "Accessibility"
+ *  - 15 sp body copy explaining why Accessibility is required
+ *  - 18 dp corner "Grant" primary button (opens Accessibility settings)
+ *  - "Display over other apps" button if overlay permission is missing
+ *  - "Cancel" secondary button
+ */
+@Composable
+fun AccessibilityPermissionSheet(
+    visible: Boolean,
+    onDismiss: () -> Unit
 ) {
-    androidx.compose.foundation.gestures.detectTapGestures { onTap() }
+    val context = LocalContext.current
+    val c = LocalKaizenColors.current
+
+    KaizenBottomSheet(
+        visible = visible,
+        onDismiss = onDismiss
+    ) {
+        Box(
+            Modifier
+                .size(64.dp)
+                .align(Alignment.CenterHorizontally),
+            contentAlignment = Alignment.Center
+        ) {
+            GuardianTileArt(tint = c.accent)
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        Text(
+            text = "Accessibility",
+            color = c.cream,
+            fontSize = 24.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        Text(
+            text = "During a block, if you open an app that isn't on your whitelist, " +
+                "kaizenly brings you back to the block screen, so you can't use other apps " +
+                "until it ends. It uses Android's Accessibility Service only for this. " +
+                "It does not read any screen content or personal data. " +
+                "Turn on \"kaizenly — Session block\" on the next screen.",
+            color = c.creamVariant,
+            fontSize = 15.sp,
+            lineHeight = 21.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(Modifier.height(24.dp))
+
+        SheetPrimaryButton(
+            text = "Grant",
+            onClick = {
+                onDismiss()
+                try {
+                    context.startActivity(Permissions.accessibilityIntent())
+                } catch (_: Throwable) {
+                }
+            }
+        )
+
+        val hasOverlay = Permissions.hasOverlay(context)
+        if (!hasOverlay) {
+            Spacer(Modifier.height(10.dp))
+            SheetPrimaryButton(
+                text = "Display over other apps",
+                onClick = {
+                    try {
+                        context.startActivity(Permissions.overlayIntent(context))
+                    } catch (_: Throwable) {
+                    }
+                }
+            )
+        }
+
+        Spacer(Modifier.height(6.dp))
+
+        SheetSecondaryButton(
+            text = "Cancel",
+            onClick = onDismiss
+        )
+    }
 }
+

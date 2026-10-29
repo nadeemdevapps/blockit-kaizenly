@@ -30,6 +30,7 @@ import com.kaizenly.app.core.Prefs
 import com.kaizenly.app.engine.LockManager
 import com.kaizenly.app.engine.RoutineScheduler
 import com.kaizenly.app.ui.HomeShell
+import com.kaizenly.app.ui.components.AccessibilityPermissionSheet
 import com.kaizenly.app.ui.screens.BlockSessionScreen
 import com.kaizenly.app.ui.screens.CelebrationScreen
 import com.kaizenly.app.ui.screens.InfoScreen
@@ -145,7 +146,16 @@ private fun KaizenlyRoot(
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) revision++
+            if (event == Lifecycle.Event.ON_RESUME) {
+                revision++
+                if (permissionHelp && com.kaizenly.app.core.Permissions.isAccessibilityEnabled(
+                        context,
+                        com.kaizenly.app.engine.BlockAccessibilityService::class.java
+                    )
+                ) {
+                    permissionHelp = false
+                }
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -273,43 +283,10 @@ private fun KaizenlyRoot(
                 }
             }
 
-            if (permissionHelp) {
-                PermissionHelpDialog(onDismiss = { permissionHelp = false })
-            }
+            AccessibilityPermissionSheet(
+                visible = permissionHelp,
+                onDismiss = { permissionHelp = false }
+            )
         }
     }
-}
-
-@Composable
-private fun PermissionHelpDialog(onDismiss: () -> Unit) {
-    val c = LocalKaizenColors.current
-    val context = LocalContext.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = c.sheet,
-        titleContentColor = c.cream,
-        textContentColor = c.creamVariant,
-        title = { Text("The block needs its guardian") },
-        text = {
-            Text(
-                "Turn on the Kaizenly accessibility service so the phone can come back " +
-                    "to the session when an app is not in your bag. It reads nothing on screen."
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                onDismiss()
-                try {
-                    context.startActivity(com.kaizenly.app.core.Permissions.accessibilityIntent())
-                } catch (_: Throwable) {
-                    // Settings handles a missing activity on its own.
-                }
-            }) { Text("Open settings", color = c.accent) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Later", color = c.creamVariant)
-            }
-        }
-    )
 }

@@ -327,6 +327,10 @@ class Prefs private constructor(context: Context) {
         get() = sp.getString(K_STREAK_SINCE, "") ?: ""
         set(value) = sp.edit().putString(K_STREAK_SINCE, value).apply()
 
+    var bestStreak: Int
+        get() = sp.getInt(K_BEST_STREAK, 0)
+        set(value) = sp.edit().putInt(K_BEST_STREAK, value).apply()
+
     companion object {
         private const val NAME = "kaizenly"
         private const val SEP = "\u001F"
@@ -363,6 +367,7 @@ class Prefs private constructor(context: Context) {
         private const val K_LAST_VERSION = "last_seen_version"
         private const val K_STATS_UNTIL = "stats_logged_until"
         private const val K_STREAK_SINCE = "streak_since"
+        private const val K_BEST_STREAK = "best_streak"
         private const val K_THEME_MODE = "theme_mode"
         private const val K_STREAK_REMINDERS = "streak_reminders"
         private const val K_ROUTINE_OWN_BAG = "routine_own_bag"
