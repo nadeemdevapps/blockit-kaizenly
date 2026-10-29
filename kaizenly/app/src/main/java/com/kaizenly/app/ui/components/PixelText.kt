@@ -73,8 +73,10 @@ object TileFont {
 
     fun glyph(ch: Char): Array<String>? = glyphs[ch]
 
+    // `n9.f.c()`: every glyph is followed by one empty column, so the word width is
+    // sum(width + 1) - 1. Without it the letters merge into one blob.
     fun columns(text: CharSequence): Int =
-        text.sumOf { glyph(it)?.firstOrNull()?.length ?: 3 }
+        text.sumOf { (glyph(it)?.firstOrNull()?.length ?: 3) + 1 } - 1
 }
 
 /**
@@ -94,7 +96,8 @@ fun TileWord(
     Canvas(modifier = modifier) {
         val columns = TileFont.columns(text)
         if (columns <= 0 || size.width <= 0f || size.height <= 0f) return@Canvas
-        val cell = minOf(size.width / columns, size.height / 5f)
+        val cell = kotlin.math.floor(minOf(size.width / columns, size.height / 5f))
+        if (cell <= 0f) return@Canvas
         var x = (size.width - cell * columns) / 2f
         val top = (size.height - cell * 5f) / 2f
         val bleed = 0.6f
@@ -122,7 +125,8 @@ fun TileWord(
                     }
                 }
             }
-            x += (glyph.first().length) * cell
+            // `f.c()` advances by glyph width + 1 column (the letter gap).
+            x += (glyph.first().length + 1) * cell
         }
     }
 }

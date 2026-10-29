@@ -142,6 +142,7 @@ fun CelebrationScreen(
     // (430 ms + 1600 ms); the streak case ends on the white / accent ring.
     val flash = remember { Animatable(0f) }
     var ringed by remember { mutableStateOf(false) }
+
     LaunchedEffect(data.streakIncreased, sos, data.todayIndex) {
         if (data.todayIndex < 0) return@LaunchedEffect
         when {
@@ -164,10 +165,21 @@ fun CelebrationScreen(
             .fillMaxSize()
             .background(Color.Black)
     ) {
-        val gridHeight = maxWidth * 0.86f
+        // Exactly the BlockScreen frame: the celebration shares `sessionStack`
+        // with the block state, so the glass, the cards and the footer land on
+        // the same pixels (glass 335..858, cards 932..1820, pill 1860..2075).
+        val gridHeight = (maxWidth * 0.86f) - 12.dp
+        val widthPx = constraints.maxWidth.toFloat()
+
+        // `HomeActivity.u0`: `T1(-c1(), celebMiddle)` then 340 ms to 0, where
+        // c1() is the screen width — the card stack slides down from above.
+        val middleShift = remember { Animatable(1f) }
+        LaunchedEffect(Unit) {
+            middleShift.animateTo(0f, tween(340, easing = FastOutSlowInEasing))
+        }
 
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            Spacer(Modifier.height(30.dp))
+            Spacer(Modifier.height(22.dp))
             PixelWordmark(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
@@ -177,14 +189,15 @@ fun CelebrationScreen(
                 accent = Color.White,
                 letterGapCells = 0.9f
             )
-            Spacer(Modifier.height(31.dp))
+            Spacer(Modifier.height(18.dp))
 
-            // DONE / SOS live inside the timer glass, exactly like `glassEmergency`.
+            // DONE / SOS live inside the timer glass, exactly like `glassEmergency`:
+            // the glass has a 12 dp inner margin and the word keeps `match_parent`.
             BlockCard(
                 Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .padding(horizontal = 12.dp),
+                    .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 12.dp),
                 color = CelebCard,
                 radius = 24.dp
             ) {
@@ -192,19 +205,22 @@ fun CelebrationScreen(
                     text = if (sos) "SOS" else "DONE",
                     color = if (sos) c.accentDeep else Color.White,
                     appear = wordAppear.value,
-                    modifier = Modifier.fillMaxSize().padding(24.dp)
+                    modifier = Modifier.fillMaxSize().padding(12.dp)
                 )
             }
 
-            Spacer(Modifier.height(25.dp))
+            // glass_content_gap
+            Spacer(Modifier.height(12.dp))
 
             Column(
                 Modifier
                     .fillMaxWidth()
                     .height(gridHeight)
+                    .graphicsLayer { translationY = middleShift.value * -widthPx }
                     .padding(horizontal = 12.dp)
                     .onGloballyPositioned { middleBounds = it.boundsInWindow() }
             ) {
+                // `celebMiddle`: session/today row weight 5, 6 dp, week weight 3.
                 Row(Modifier.weight(5f).fillMaxWidth()) {
                     CelebrationStat(
                         value = sessionMinutes,
@@ -215,6 +231,7 @@ fun CelebrationScreen(
                     CelebrationStat(
                         value = data.todayMinutes,
                         label = "MIN · TODAY",
+                        padded = true,
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
@@ -227,16 +244,22 @@ fun CelebrationScreen(
                 )
             }
 
+            // sessionSlack on this device (2 px) + the 12 dp blockMiddle inset.
+            Spacer(Modifier.height(12.67.dp))
             DonePill(onDone = onDone)
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(12.dp))
+
+            // `celebShareFab` sits in the bottom bar band (center|bottom of the
+            // root), so it occupies the same slot the block bar would.
             Box(
-                Modifier.fillMaxWidth().height(64.dp),
-                contentAlignment = Alignment.Center
+                Modifier.fillMaxWidth().height(80.dp),
+                contentAlignment = Alignment.TopCenter
             ) {
                 if (!sos) {
                     ShareFab(bounds = middleBounds)
                 }
             }
+            Spacer(Modifier.height(16.dp))
         }
     }
 }
@@ -320,16 +343,23 @@ private fun CelebrationStat(
     value: Int,
     label: String,
     modifier: Modifier = Modifier,
+    padded: Boolean = false,
 ) {
     val text = value.toString()
+    // DisplaySmall autoSize 20..60: a 60 sp digit is ~0.55 em wide, so four
+    // digits still fit inside a half-width card (495 px minus 72 px padding).
     val size = when {
-        text.length <= 2 -> 60.sp
-        text.length == 3 -> 44.sp
-        else -> 32.sp
+        text.length <= 4 -> 60.sp
+        text.length == 5 -> 48.sp
+        else -> 40.sp
     }
+    // `includeFontPadding=false` on the reference: the line box is the font box
+    // (~1.17 em), not Material3's 1.2 em display line height.
+    val numberLine = (size.value * 1.17f).sp
     BlockCard(modifier, color = CelebCard, radius = 24.dp) {
         Column(
-            Modifier.fillMaxSize().padding(6.dp),
+            // `celebSessionBox` has no padding, `celebTodayBox` has 6 dp on all sides.
+            Modifier.fillMaxSize().then(if (padded) Modifier.padding(6.dp) else Modifier),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -338,6 +368,7 @@ private fun CelebrationStat(
                 color = Color.White,
                 fontSize = size,
                 fontWeight = FontWeight.Bold,
+                lineHeight = numberLine,
                 maxLines = 1,
                 textAlign = TextAlign.Center
             )
@@ -347,6 +378,8 @@ private fun CelebrationStat(
                 color = CelebLabel,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
+                // BodyMedium with includeFontPadding=false is a 16.4 sp box.
+                lineHeight = 16.sp,
                 letterSpacing = 2.8.sp,
                 maxLines = 1,
                 textAlign = TextAlign.Center
@@ -373,7 +406,7 @@ private fun WeekCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(
-                Modifier.weight(1f).padding(end = 6.dp),
+                Modifier.weight(1f),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 val streakText = data.streak.toString()
@@ -383,15 +416,18 @@ private fun WeekCard(
                     fontSize = if (streakText.length <= 2) 60.sp else 40.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
-                    lineHeight = 64.sp
+                    // `celebStreakCount` is DisplaySmall with includeFontPadding=false.
+                    lineHeight = 60.sp
                 )
                 Text(
                     "DAY STREAK",
                     color = CelebLabel,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
+                    // `celebration_streak_label`: LabelSmall, letterSpacing 0.06 em.
                     letterSpacing = 0.66.sp,
-                    maxLines = 1
+                    maxLines = 1,
+                    lineHeight = 13.sp
                 )
             }
             val labels = TimeUtils.dayLabels()
