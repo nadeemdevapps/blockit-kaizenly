@@ -1135,7 +1135,9 @@ private fun SlideToExit(
                                 val dx = change.position.x - lastX
                                 lastX = change.position.x
                                 val next = (pos.value + dx / travelPx).coerceIn(0f, 1f)
-                                scope.launch { pos.snapTo(next) }
+                                // Move the handle in the same frame as the touch. Launching a
+                                // coroutine per event made the handle trail the finger.
+                                pos.snapTo(next)
                                 val progress = 1f - next
                                 val tick = (progress * 12f).toInt()
                                 if (tick != lastTick) {
