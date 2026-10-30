@@ -2,18 +2,15 @@ package com.kaizenly.app.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,7 +19,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -45,11 +44,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutModifier
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -57,7 +63,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kaizenly.app.R
@@ -70,7 +78,6 @@ import com.kaizenly.app.ui.components.SheetArtCard
 import com.kaizenly.app.ui.components.SheetPrimaryButton
 import com.kaizenly.app.ui.components.SheetTitleBody
 import com.kaizenly.app.ui.components.rememberKaizenHaptics
-import com.kaizenly.app.ui.theme.EaseFast
 import com.kaizenly.app.ui.theme.LocalKaizenColors
 import com.kaizenly.app.ui.theme.LocalKaizenHaptics
 import java.text.SimpleDateFormat
@@ -119,6 +126,10 @@ data class TowerDay(
 @OptIn(ExperimentalFoundationApi::class)
 fun TowerScreen(
     visible: Boolean,
+    transitionProgress: Float,
+    morphSourceBounds: Rect?,
+    morphStreak: Int,
+    onTargetPillBounds: (Rect) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -138,6 +149,7 @@ fun TowerScreen(
     var showReserves by remember { mutableStateOf(false) }
     var selectedDay by remember { mutableStateOf<TowerDay?>(null) }
     var bestDayScrollOffset by remember { mutableIntStateOf(0) }
+    var targetPillBounds by remember { mutableStateOf<Rect?>(null) }
 
     LaunchedEffect(visible) {
         if (!visible) return@LaunchedEffect
@@ -273,30 +285,32 @@ fun TowerScreen(
         }
     }
 
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(androidx.compose.animation.core.tween(240, easing = EaseFast)) +
-                slideInVertically(androidx.compose.animation.core.tween(300, easing = EaseFast)) { it / 6 },
-        exit = fadeOut(androidx.compose.animation.core.tween(200, easing = EaseFast)) +
-                slideOutVertically(androidx.compose.animation.core.tween(240, easing = EaseFast)) { it / 6 },
-        modifier = modifier.fillMaxSize()
+    val transitionInteraction = remember { MutableInteractionSource() }
+
+    BoxWithConstraints(
+        modifier
+            .fillMaxSize()
+            .background(c.background.copy(alpha = transitionProgress.coerceIn(0f, 1f)))
+            .clickable(
+                interactionSource = transitionInteraction,
+                indication = null,
+                onClick = {},
+            )
     ) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(c.background)
-        ) {
             val scrollState = rememberScrollState()
 
             Column(
                 Modifier
                     .fillMaxSize()
                     .verticalScroll(scrollState)
-                    .padding(top = 100.dp, bottom = 40.dp),
+                    .then(TowerFillViewportModifier(maxHeight))
+                    .padding(top = 120.dp, bottom = 40.dp)
+                    .graphicsLayer {
+                        alpha = ((transitionProgress - 0.12f) / 0.88f).coerceIn(0f, 1f)
+                        translationY = 90.dp.toPx() * (1f - transitionProgress)
+                    },
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Spacer(Modifier.height(20.dp))
-
                 // Top total / empty badge
                 if (data.streak <= 0) {
                     Box(
@@ -431,6 +445,19 @@ fun TowerScreen(
 
                 Spacer(Modifier.height(28.dp))
 
+                // User-requested divider above the stat cards. The decompiled
+                // `_activity_tower.xml` has no divider element here (see session-summary), so this
+                // is a visual addition matching the supplied Blockit screenshot, not source-backed.
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .height(1.dp)
+                        .background(c.cream.copy(alpha = 0.12f))
+                )
+
+                Spacer(Modifier.height(20.dp))
+
                 // 2x2 Stats Grid Footer (_activity_tower.xml `towerStatsFooter`)
                 Column(
                     Modifier
@@ -488,7 +515,6 @@ fun TowerScreen(
                     }
                 }
 
-                Spacer(Modifier.height(40.dp))
             }
 
             if (data.days.size > 7 && scrollState.maxValue > 0) {
@@ -496,6 +522,55 @@ fun TowerScreen(
                     scrollState = scrollState,
                     floorCount = (data.days.size + 6) / 7,
                 )
+            }
+
+            // Shared badge→pill morph layer — port of Blockit `HomeActivity.b2(float f)`
+            // (f: 0 = home badge, 1 = settled pill). The home streak badge itself is the morph
+            // element: its rect lerps badge→pill, radius = height/2, it stays fully opaque, sits
+            // BEHIND the pill content (m0 case 1 inserts it at `towerTopBar`'s index), and is
+            // removed at f >= 0.999. Badge content (dot + number) fades out with 1 - 1.8f.
+            val srcBounds = morphSourceBounds
+            val dstBounds = targetPillBounds
+            if (srcBounds != null && dstBounds != null && transitionProgress < 0.999f) {
+                val f = transitionProgress.coerceIn(0f, 1f)
+                val morphLeft = srcBounds.left + (dstBounds.left - srcBounds.left) * f
+                val morphTop = srcBounds.top + (dstBounds.top - srcBounds.top) * f
+                val morphWidth = srcBounds.width + (dstBounds.width - srcBounds.width) * f
+                val morphHeight = srcBounds.height + (dstBounds.height - srcBounds.height) * f
+                Box(
+                    Modifier
+                        .offset { IntOffset(morphLeft.roundToInt(), morphTop.roundToInt()) }
+                        .requiredSize(
+                            width = with(density) { morphWidth.toDp() },
+                            height = with(density) { morphHeight.toDp() },
+                        )
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(c.surfaceBright),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Row(
+                        Modifier
+                            .padding(horizontal = 12.dp)
+                            .graphicsLayer {
+                                alpha = (1f - 1.8f * f).coerceIn(0f, 1f)
+                            },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            Modifier
+                                .size(10.dp)
+                                .clip(RoundedCornerShape(1.5.dp))
+                                .background(c.cream.copy(alpha = 0.6f))
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = morphStreak.toString(),
+                            color = c.cream,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
 
             // Top Bar (Float above scroll view, padding 16 dp)
@@ -507,14 +582,25 @@ fun TowerScreen(
                     .height(68.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Record Pill (40 dp radius)
+                // Record Pill (40 dp radius). Port of Blockit `HomeActivity.b2(f)`: while the
+                // shared badge→pill morph runs (f < 0.999) the real pill background stays
+                // transparent and only the growing badge is visible; the pill content fades in
+                // with (f - 0.72) / 0.28. At f >= 0.999 the pill paints its own surface.
+                val pillContentAlpha = ((transitionProgress - 0.72f) / 0.28f).coerceIn(0f, 1f)
                 Row(
                     Modifier
                         .weight(1f)
                         .height(68.dp)
                         .clip(RoundedCornerShape(40.dp))
-                        .background(c.surfaceBright)
-                        .padding(start = 6.dp, end = 12.dp),
+                        .background(
+                            if (transitionProgress >= 0.999f) c.surfaceBright
+                            else Color.Transparent
+                        )
+                        .onGloballyPositioned {
+                            targetPillBounds = it.boundsInRoot()
+                            onTargetPillBounds(it.boundsInRoot())
+                        }
+                        .padding(start = 6.dp, end = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     // Back button
@@ -522,6 +608,7 @@ fun TowerScreen(
                         Modifier
                             .size(44.dp)
                             .clip(RoundedCornerShape(22.dp))
+                            .graphicsLayer { alpha = pillContentAlpha }
                             .clickable {
                                 if (hapticsEnabled) haptics.tap()
                                 onBack()
@@ -538,8 +625,17 @@ fun TowerScreen(
 
                     Spacer(Modifier.width(8.dp))
 
-                    // Scrolled streak indicator
-                    if (scrollState.value > 120 && data.streak > 0) {
+                    // Pill streak digit. Blockit (`n2.b()`) always populates
+                    // `towerBarNumber` (setAlpha 1, maxTileSize 7dp) and crossfades it against
+                    // the big centre number on scroll. In the empty (streak 0) state the big
+                    // `towerTotal` is GONE, so the pill keeps alpha 1 and shows "0"; for a live
+                    // streak the digit fades in as the centre number scrolls up under the pill.
+                    val pillDigitAlpha = if (data.streak <= 0) {
+                        1f
+                    } else {
+                        (scrollState.value / 120f).coerceIn(0f, 1f)
+                    }
+                    if (data.streak <= 0 || pillDigitAlpha > 0f) {
                         TowerDigitDisplay(
                             text = data.streak.toString(),
                             height = 36.dp,
@@ -549,16 +645,22 @@ fun TowerScreen(
                                 .weight(1f)
                                 .height(36.dp)
                                 .padding(vertical = 1.dp)
+                                .graphicsLayer { alpha = pillDigitAlpha * pillContentAlpha }
                         )
                     } else {
                         Spacer(Modifier.weight(1f))
                     }
 
-                    // Reserve blocks box
+                    // Reserve blocks box — matches Blockit `_activity_tower.xml` `towerReserve`:
+                    // `reserve_box_bg` (24dp radius, #1f000000), padding 10/7dp, end margin 12dp;
+                    // leading `ic_reserve` 16dp (6dp gap); three 12dp `f2` two-tone blocks with 4dp
+                    // start margins (filled alpha 1.0, empty alpha 0.4).
                     Row(
                         Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(c.surfaceVariant)
+                            .padding(end = 12.dp)
+                            .clip(RoundedCornerShape(24.dp))
+                            .graphicsLayer { alpha = pillContentAlpha }
+                            .background(Color(0x1F000000))
                             .clickable {
                                 if (hapticsEnabled) haptics.tap()
                                 showReserves = true
@@ -566,7 +668,7 @@ fun TowerScreen(
                             .semantics {
                                 contentDescription = "${data.reserves} reserve blocks available. Show reserve details."
                             }
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                            .padding(start = 10.dp, end = 10.dp, top = 7.dp, bottom = 7.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -575,17 +677,15 @@ fun TowerScreen(
                             tint = c.creamVariant,
                             modifier = Modifier.size(16.dp)
                         )
-                        Spacer(Modifier.width(4.dp))
+                        Spacer(Modifier.width(6.dp))
                         for (i in 0 until 3) {
-                            Box(
-                                Modifier
-                                    .padding(horizontal = 2.dp)
-                                    .size(8.dp)
-                                    .clip(RoundedCornerShape(1.dp))
-                                    .background(
-                                        if (i < data.reserves) c.accent
-                                        else c.creamVariant.copy(alpha = 0.3f)
-                                    )
+                            TowerReserveBlock(
+                                filled = i < data.reserves,
+                                accent = c.accent,
+                                variant = c.creamVariant,
+                                modifier = Modifier
+                                    .padding(start = 4.dp)
+                                    .size(12.dp)
                             )
                         }
                     }
@@ -598,6 +698,9 @@ fun TowerScreen(
                     Modifier
                         .size(width = 46.dp, height = 68.dp)
                         .clip(RoundedCornerShape(12.dp))
+                        .graphicsLayer {
+                            alpha = ((transitionProgress - 0.35f) / 0.65f).coerceIn(0f, 1f)
+                        }
                         .background(c.surfaceBright)
                         .clickable {
                             if (hapticsEnabled) haptics.tap()
@@ -628,9 +731,59 @@ fun TowerScreen(
                 day = selectedDay,
                 onDismiss = { selectedDay = null }
             )
+    }
+}
+
+private class TowerFillViewportModifier(
+    private val viewportHeight: Dp,
+) : LayoutModifier {
+    override fun MeasureScope.measure(
+        measurable: Measurable,
+        constraints: Constraints,
+    ): MeasureResult {
+        val content = measurable.measure(
+            constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
+        )
+        val topSpace = (viewportHeight.roundToPx() - content.height).coerceAtLeast(0)
+        val height = content.height + topSpace
+
+        return layout(constraints.maxWidth, height) {
+            content.placeRelative(0, topSpace)
         }
     }
 }
+
+@Composable
+private fun TowerReserveBlock(
+    filled: Boolean,
+    accent: Color,
+    variant: Color,
+    modifier: Modifier = Modifier,
+) {
+    // Port of Blockit `it.mirko.widget.f2`: a square-in-square (0 corner radius). Filled draws a
+    // white outer square with an accent inner square inset 30% per side; empty draws the variant
+    // colour blended 62%/30% toward white for outer/inner. Caller applies 1.0/0.4 view alpha.
+    val outer = if (filled) Color.White else variant.blendTowardWhite(0.62f)
+    val inner = if (filled) accent else variant.blendTowardWhite(0.30f)
+    Box(modifier.graphicsLayer { alpha = if (filled) 1f else 0.4f }) {
+        Canvas(Modifier.fillMaxSize()) {
+            val inset = size.minDimension * 0.3f
+            drawRect(color = outer)
+            drawRect(
+                color = inner,
+                topLeft = Offset(inset, inset),
+                size = Size(size.width - inset * 2f, size.height - inset * 2f),
+            )
+        }
+    }
+}
+
+private fun Color.blendTowardWhite(fraction: Float): Color = Color(
+    red = red + (1f - red) * fraction,
+    green = green + (1f - green) * fraction,
+    blue = blue + (1f - blue) * fraction,
+    alpha = alpha,
+)
 
 @Composable
 private fun TowerStatCard(

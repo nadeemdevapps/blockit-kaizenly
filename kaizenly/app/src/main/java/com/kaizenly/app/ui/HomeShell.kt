@@ -2,9 +2,12 @@ package com.kaizenly.app.ui
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,11 +41,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
 import com.kaizenly.app.core.Prefs
 import com.kaizenly.app.data.SessionRepository
 import com.kaizenly.app.ui.components.BagGlyph
@@ -101,14 +111,41 @@ fun HomeShell(
     var customEditor by rememberSaveable { mutableStateOf(false) }
     var pendingStart by remember { mutableStateOf<Int?>(null) }
     var showTower by rememberSaveable { mutableStateOf(false) }
+    var closingTower by remember { mutableStateOf(false) }
+    var streakBadgeBounds by remember { mutableStateOf<Rect?>(null) }
+    var towerPillBounds by remember { mutableStateOf<Rect?>(null) }
+    val towerTransition = remember { Animatable(0f) }
+
+    LaunchedEffect(showTower, closingTower) {
+        if (!showTower) return@LaunchedEffect
+        if (closingTower) {
+            towerTransition.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(480, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f))
+            )
+            showTower = false
+            closingTower = false
+        } else {
+            snapshotFlow { towerPillBounds }.filterNotNull().first()
+            towerTransition.snapTo(0f)
+            towerTransition.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(520, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f))
+            )
+        }
+    }
 
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(c.background)) {
             TopBar(
                 streak = streak,
                 parachutes = prefs.parachutes,
+                streakBadgeAlpha = if (showTower) 0f else 1f,
+                onStreakBounds = { streakBadgeBounds = it },
                 onStreak = {
                     if (hapticsEnabled) haptics.tap()
+                    closingTower = false
+                    towerPillBounds = null
                     showTower = true
                 },
             onSupply = {
@@ -216,7 +253,11 @@ fun HomeShell(
 
     TowerScreen(
         visible = showTower,
-        onBack = { showTower = false }
+        transitionProgress = towerTransition.value,
+        morphSourceBounds = streakBadgeBounds,
+        morphStreak = streak,
+        onTargetPillBounds = { towerPillBounds = it },
+        onBack = { closingTower = true }
     )
 }
 }
@@ -227,6 +268,8 @@ fun HomeShell(
 private fun TopBar(
     streak: Int,
     parachutes: Int,
+    streakBadgeAlpha: Float,
+    onStreakBounds: (Rect) -> Unit,
     onStreak: () -> Unit,
     onSupply: () -> Unit,
     onProfile: () -> Unit,
@@ -244,8 +287,10 @@ private fun TopBar(
                 .align(Alignment.CenterStart)
                 .height(40.dp)
                 .clip(RoundedCornerShape(20.dp))
+                .graphicsLayer { alpha = streakBadgeAlpha }
                 .background(c.surfaceBright)
                 .clickable { onStreak() }
+                .onGloballyPositioned { onStreakBounds(it.boundsInRoot()) }
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
