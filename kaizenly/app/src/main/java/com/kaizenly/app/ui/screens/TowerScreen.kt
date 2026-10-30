@@ -1,6 +1,7 @@
 package com.kaizenly.app.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -8,13 +9,16 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -23,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -33,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,11 +47,17 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kaizenly.app.R
@@ -53,6 +65,7 @@ import com.kaizenly.app.core.Prefs
 import com.kaizenly.app.core.TimeUtils
 import com.kaizenly.app.data.SessionRepository
 import com.kaizenly.app.ui.components.KaizenBottomSheet
+import com.kaizenly.app.ui.components.PixelFont
 import com.kaizenly.app.ui.components.SheetArtCard
 import com.kaizenly.app.ui.components.SheetPrimaryButton
 import com.kaizenly.app.ui.components.SheetTitleBody
@@ -63,6 +76,8 @@ import com.kaizenly.app.ui.theme.LocalKaizenHaptics
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 data class TowerData(
     val streak: Int = 0,
@@ -72,8 +87,17 @@ data class TowerData(
     val avgMinutesPerDay: Int = 0,
     val bestDayMinutes: Int = 0,
     val reserves: Int = 0,
-    val completedDates: List<String> = emptyList(),
+    val days: List<TowerDay> = emptyList(),
+    val bestDayDate: String? = null,
     val todayMet: Boolean = false,
+)
+
+data class TowerDay(
+    val date: String,
+    val sessions: Int,
+    val minutes: Int,
+    val repaired: Boolean,
+    val isFirstBlock: Boolean,
 )
 
 /**
@@ -92,6 +116,7 @@ data class TowerData(
  *      - TALLEST TOWER: 84 dp card, 24 sp bold streak, "TALLEST TOWER" (9 sp)
  */
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 fun TowerScreen(
     visible: Boolean,
     onBack: () -> Unit,
@@ -105,42 +130,121 @@ fun TowerScreen(
     val context = LocalContext.current
     val prefs = remember { Prefs.get(context) }
     val repo = remember { SessionRepository(context) }
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
 
     var data by remember { mutableStateOf(TowerData()) }
     var showHelp by remember { mutableStateOf(false) }
+    var showReserves by remember { mutableStateOf(false) }
+    var selectedDay by remember { mutableStateOf<TowerDay?>(null) }
+    var bestDayScrollOffset by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(visible) {
         if (!visible) return@LaunchedEffect
         val all = repo.allSessions()
-        val currentStreak = repo.currentStreak()
-
         val dayGroups = all.groupBy { it.day }
         val dayMinutes = dayGroups.mapValues { (_, sessions) ->
             (sessions.sumOf { it.actualSeconds } / 60).toInt()
         }
-
-        val totalMinutes = dayMinutes.values.sum()
-        val totalDays = dayMinutes.size
-        val avgMin = if (totalDays > 0) totalMinutes / totalDays else 0
-        val bestDayMin = dayMinutes.values.maxOrNull() ?: 0
-
         val todayKey = TimeUtils.dayKey()
-        val todaySeconds = repo.secondsToday()
-        val todayMet = todaySeconds >= 300 // 5 minutes standard streak target
+        val fiveMinuteSince = prefs.streakFiveMinuteSince
+        var repairedDays = prefs.repairedStreakDays
+        fun eligibleDayKeys(repaired: Set<String>) =
+            (dayMinutes.keys.filter { day ->
+                towerDayQualifies(
+                    date = day,
+                    minutes = dayMinutes[day] ?: 0,
+                    fiveMinuteSince = fiveMinuteSince,
+                    repaired = day in repaired,
+                )
+            } + repaired).toSet()
+
+        val repairCandidates = findTowerRepairCandidates(
+            dayMinutes = dayMinutes,
+            repairedDates = repairedDays,
+            fiveMinuteSince = fiveMinuteSince,
+            today = todayKey,
+        )
+        val availableReserves = calculateTowerReserves(
+            eligibleDayKeys(repairedDays),
+            repairedDays,
+            todayKey,
+        )
+        if (repairCandidates.isNotEmpty() && repairCandidates.size - availableReserves <= 1) {
+            val updatedRepairs = repairedDays.toMutableSet()
+            for (day in repairCandidates.asReversed()) {
+                val remaining = calculateTowerReserves(
+                    eligibleDayKeys(updatedRepairs),
+                    updatedRepairs,
+                    todayKey,
+                )
+                if (remaining <= 0) break
+                updatedRepairs.add(day)
+            }
+            if (updatedRepairs != repairedDays) {
+                prefs.repairedStreakDays = updatedRepairs
+                repairedDays = updatedRepairs
+            }
+        }
+
+        fun dayQualifies(day: String): Boolean {
+            return towerDayQualifies(
+                date = day,
+                minutes = dayMinutes[day] ?: 0,
+                fiveMinuteSince = fiveMinuteSince,
+                repaired = day in repairedDays,
+            )
+        }
+
+        fun dayQualifiesFromSessions(day: String): Boolean =
+            towerDayQualifies(
+                date = day,
+                minutes = dayMinutes[day] ?: 0,
+                fiveMinuteSince = fiveMinuteSince,
+                repaired = false,
+            )
+
+        val todayMet = dayQualifies(todayKey)
+        val yesterdayKey = shiftDayKey(todayKey, -1)
+        val lastStreakDate = when {
+            todayMet -> todayKey
+            yesterdayKey?.let(::dayQualifies) == true -> yesterdayKey
+            else -> null
+        }
+        val streakDates = mutableListOf<String>()
+        var cursor = lastStreakDate
+        while (cursor != null && dayQualifies(cursor)) {
+            streakDates.add(0, cursor)
+            cursor = shiftDayKey(cursor, -1)
+        }
+        while (streakDates.isNotEmpty() && !dayQualifiesFromSessions(streakDates.first())) {
+            streakDates.removeAt(0)
+        }
+        val currentStreak = streakDates.size
+
+        val towerDays = streakDates.mapIndexed { index, day ->
+            val daySessions = dayGroups[day].orEmpty()
+            TowerDay(
+                date = day,
+                sessions = daySessions.size,
+                minutes = dayMinutes[day] ?: 0,
+                repaired = day in repairedDays && !dayQualifiesFromSessions(day),
+                isFirstBlock = index == 0,
+            )
+        }
+        val recordedTowerDays = towerDays.filter { it.sessions > 0 }
+        val totalMinutes = towerDays.sumOf { it.minutes }
+        val totalDays = recordedTowerDays.size
+        val avgMin = if (totalDays > 0) totalMinutes / totalDays else 0
+        val bestDay = recordedTowerDays.maxByOrNull { it.minutes }
+        val bestDayMin = bestDay?.minutes ?: 0
+        val eligibleDates = (dayMinutes.keys.filter(::dayQualifies) + repairedDays).toSet()
+        val reserves = calculateTowerReserves(eligibleDates, repairedDays, todayKey)
 
         val savedBestStreak = prefs.bestStreak
         val bestStreak = maxOf(savedBestStreak, currentStreak)
         if (bestStreak > savedBestStreak) {
             prefs.bestStreak = bestStreak
-        }
-
-        // Calculate active streak dates
-        val todayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-        val streakDates = mutableListOf<String>()
-        val cal = Calendar.getInstance()
-        for (i in 0 until currentStreak) {
-            streakDates.add(todayFormat.format(cal.time))
-            cal.add(Calendar.DAY_OF_YEAR, -1)
         }
 
         data = TowerData(
@@ -150,14 +254,19 @@ fun TowerScreen(
             totalDays = totalDays,
             avgMinutesPerDay = avgMin,
             bestDayMinutes = bestDayMin,
-            reserves = minOf(3, currentStreak / 10),
-            completedDates = streakDates,
+            reserves = reserves,
+            days = towerDays,
+            bestDayDate = bestDay?.date,
             todayMet = todayMet,
         )
     }
 
     BackHandler(enabled = visible) {
-        if (showHelp) {
+        if (selectedDay != null) {
+            selectedDay = null
+        } else if (showReserves) {
+            showReserves = false
+        } else if (showHelp) {
             showHelp = false
         } else {
             onBack()
@@ -205,13 +314,14 @@ fun TowerScreen(
                         textAlign = TextAlign.Center
                     )
                 } else {
-                    // Large streak count
-                    Text(
+                    TowerDigitDisplay(
                         text = data.streak.toString(),
-                        fontSize = 64.sp,
-                        fontWeight = FontWeight.Bold,
+                        height = 130.dp,
+                        maxCellSize = 24.dp,
                         color = if (data.todayMet) c.accent else c.cream,
-                        textAlign = TextAlign.Center
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 48.dp)
                     )
                     Spacer(Modifier.height(10.dp))
                     Text(
@@ -236,10 +346,19 @@ fun TowerScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         for (floor in (floors - 1) downTo 0) {
+                            val bestDayIndex = data.days.indexOfFirst { it.date == data.bestDayDate }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.Center,
-                                modifier = Modifier.padding(vertical = 3.dp)
+                                modifier = Modifier
+                                    .padding(vertical = 3.dp)
+                                    .onGloballyPositioned { coordinates ->
+                                        if (bestDayIndex >= 0 && floor == bestDayIndex / 7) {
+                                            bestDayScrollOffset =
+                                                (coordinates.positionInParent().y + scrollState.value -
+                                                    with(density) { 110.dp.toPx() }).roundToInt()
+                                        }
+                                    }
                             ) {
                                 // Floor label for every 6th floor (blockit: `(floor + 1) * 7`)
                                 val floorNumber = (floor + 1) * 7
@@ -265,22 +384,45 @@ fun TowerScreen(
 
                                 for (col in 0 until 7) {
                                     val blockIndex = floor * 7 + col
-                                    val isFilled = blockIndex < data.streak
-                                    val isToday = blockIndex == data.streak - 1 && data.todayMet
-
-                                    Box(
-                                        Modifier
-                                            .padding(3.dp)
-                                            .size(28.dp)
-                                            .clip(RoundedCornerShape(3.dp))
-                                            .background(
-                                                when {
-                                                    isToday -> c.accent
-                                                    isFilled -> c.cream
-                                                    else -> c.surfaceVariant.copy(alpha = 0.4f)
+                                    val day = data.days.getOrNull(blockIndex)
+                                    val isToday = day?.date == TimeUtils.dayKey()
+                                    val tileModifier = Modifier
+                                        .padding(3.dp)
+                                        .size(28.dp)
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .background(
+                                            when {
+                                                isToday -> c.accent
+                                                day != null -> c.cream
+                                                else -> c.surfaceVariant.copy(alpha = 0.4f)
+                                            }
+                                        )
+                                    val accessibleTile = if (day == null) {
+                                        tileModifier
+                                    } else {
+                                        tileModifier
+                                            .combinedClickable(
+                                                onClick = {
+                                                    if (hapticsEnabled) haptics.tap()
+                                                },
+                                                onLongClick = {
+                                                    if (hapticsEnabled) haptics.tap()
+                                                    selectedDay = day
                                                 }
                                             )
-                                    )
+                                            .semantics {
+                                                contentDescription = buildString {
+                                                    append(formatTowerDate(day.date))
+                                                    if (day.repaired) {
+                                                        append(", repaired day")
+                                                    } else {
+                                                        append(", ${day.sessions} sessions, ${day.minutes} minutes")
+                                                    }
+                                                }
+                                            }
+                                    }
+
+                                    Box(accessibleTile)
                                 }
                             }
                         }
@@ -304,7 +446,17 @@ fun TowerScreen(
                             value = formatTowerMinutes(data.bestDayMinutes),
                             label = "BEST DAY",
                             valueColor = c.cream,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            onClick = data.bestDayDate?.let {
+                                {
+                                    if (hapticsEnabled) haptics.tap()
+                                    scope.launch {
+                                        scrollState.animateScrollTo(
+                                            bestDayScrollOffset.coerceIn(0, scrollState.maxValue)
+                                        )
+                                    }
+                                }
+                            }
                         )
                         TowerStatCard(
                             value = formatTowerMinutes(data.totalMinutes),
@@ -322,7 +474,7 @@ fun TowerScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         TowerStatCard(
-                            value = "${data.avgMinutesPerDay}m",
+                            value = data.avgMinutesPerDay.toString(),
                             label = "AVG MIN/DAY",
                             valueColor = c.cream,
                             modifier = Modifier.weight(1f)
@@ -337,6 +489,13 @@ fun TowerScreen(
                 }
 
                 Spacer(Modifier.height(40.dp))
+            }
+
+            if (data.days.size > 7 && scrollState.maxValue > 0) {
+                TowerScrollScrubber(
+                    scrollState = scrollState,
+                    floorCount = (data.days.size + 6) / 7,
+                )
             }
 
             // Top Bar (Float above scroll view, padding 16 dp)
@@ -381,42 +540,53 @@ fun TowerScreen(
 
                     // Scrolled streak indicator
                     if (scrollState.value > 120 && data.streak > 0) {
-                        Text(
-                            text = "${data.streak} DAYS",
+                        TowerDigitDisplay(
+                            text = data.streak.toString(),
+                            height = 36.dp,
+                            maxCellSize = 7.dp,
                             color = c.cream,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(36.dp)
+                                .padding(vertical = 1.dp)
                         )
                     } else {
                         Spacer(Modifier.weight(1f))
                     }
 
                     // Reserve blocks box
-                    if (data.reserves > 0) {
-                        Row(
-                            Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(c.surfaceVariant)
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_reserve),
-                                contentDescription = null,
-                                tint = c.creamVariant,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            for (i in 0 until 3) {
-                                Box(
-                                    Modifier
-                                        .padding(horizontal = 2.dp)
-                                        .size(8.dp)
-                                        .clip(RoundedCornerShape(1.dp))
-                                        .background(if (i < data.reserves) c.accent else c.creamVariant.copy(alpha = 0.3f))
-                                )
+                    Row(
+                        Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(c.surfaceVariant)
+                            .clickable {
+                                if (hapticsEnabled) haptics.tap()
+                                showReserves = true
                             }
+                            .semantics {
+                                contentDescription = "${data.reserves} reserve blocks available. Show reserve details."
+                            }
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_reserve),
+                            contentDescription = null,
+                            tint = c.creamVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        for (i in 0 until 3) {
+                            Box(
+                                Modifier
+                                    .padding(horizontal = 2.dp)
+                                    .size(8.dp)
+                                    .clip(RoundedCornerShape(1.dp))
+                                    .background(
+                                        if (i < data.reserves) c.accent
+                                        else c.creamVariant.copy(alpha = 0.3f)
+                                    )
+                            )
                         }
                     }
                 }
@@ -449,6 +619,15 @@ fun TowerScreen(
                 visible = showHelp,
                 onDismiss = { showHelp = false }
             )
+            TowerReserveSheet(
+                visible = showReserves,
+                reserves = data.reserves,
+                onDismiss = { showReserves = false }
+            )
+            TowerDaySheet(
+                day = selectedDay,
+                onDismiss = { selectedDay = null }
+            )
         }
     }
 }
@@ -459,13 +638,15 @@ private fun TowerStatCard(
     label: String,
     valueColor: Color,
     modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
 ) {
     val c = LocalKaizenColors.current
     Box(
         modifier
             .height(84.dp)
             .clip(RoundedCornerShape(24.dp))
-            .background(c.surfaceBright),
+            .background(c.surfaceBright)
+            .then(if (onClick == null) Modifier else Modifier.clickable(onClick = onClick)),
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -483,6 +664,72 @@ private fun TowerStatCard(
                 letterSpacing = 0.14.sp,
                 color = c.creamVariant
             )
+        }
+    }
+}
+
+@Composable
+private fun TowerScrollScrubber(
+    scrollState: ScrollState,
+    floorCount: Int,
+) {
+    val haptics = rememberKaizenHaptics()
+    val hapticsEnabled = LocalKaizenHaptics.current
+    var activeSide by remember { mutableIntStateOf(0) }
+    var activeLevel by remember { mutableIntStateOf(1) }
+    var showLevel by remember { mutableStateOf(false) }
+
+    fun scrubTo(y: Float, height: Float, side: Int) {
+        val fraction = (y / height).coerceIn(0f, 1f)
+        val target = (fraction * scrollState.maxValue).roundToInt()
+        val level = (floorCount - (fraction * (floorCount - 1)).roundToInt()).coerceIn(1, floorCount)
+        if (level != activeLevel && hapticsEnabled) haptics.tap()
+        activeLevel = level
+        activeSide = side
+        showLevel = true
+        scrollState.dispatchRawDelta((target - scrollState.value).toFloat())
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        listOf(Alignment.CenterStart, Alignment.CenterEnd).forEachIndexed { index, alignment ->
+            Box(
+                Modifier
+                    .align(alignment)
+                    .padding(top = 100.dp, bottom = 80.dp)
+                    .width(40.dp)
+                    .fillMaxHeight()
+                    .pointerInput(scrollState.maxValue, floorCount) {
+                        detectVerticalDragGestures(
+                            onDragStart = { position ->
+                                scrubTo(position.y, size.height.toFloat(), index)
+                            },
+                            onVerticalDrag = { change, _ ->
+                                change.consume()
+                                scrubTo(change.position.y, size.height.toFloat(), index)
+                            },
+                            onDragEnd = { showLevel = false },
+                            onDragCancel = { showLevel = false },
+                        )
+                    }
+            )
+        }
+
+        if (showLevel) {
+            Box(
+                Modifier
+                    .align(if (activeSide == 0) Alignment.CenterStart else Alignment.CenterEnd)
+                    .padding(horizontal = 12.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(LocalKaizenColors.current.surfaceBright)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = activeLevel.toString(),
+                    color = LocalKaizenColors.current.cream,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
     }
 }
@@ -520,7 +767,7 @@ private fun TowerHelpSheet(
 
         SheetTitleBody(
             title = "The Tower",
-            body = "Every day with at least five minutes of session lays a block. Seven blocks make a floor, and the floors become your tower. If you skip a day the tower falls: a reserve block can save it.\n\nAt each floor you unlock a new element of the tower, and after each block you can share a view of your construction with friends."
+            body = "Every day with at least five minutes of session lays a block. Seven blocks make a floor, and the floors become your tower. If you skip a day the tower falls: a reserve block can save it.\n\nReach day one hundred and you will find a surprise."
         )
 
         Spacer(Modifier.height(24.dp))
@@ -530,6 +777,206 @@ private fun TowerHelpSheet(
             onClick = onDismiss
         )
     }
+}
+
+@Composable
+private fun TowerReserveSheet(
+    visible: Boolean,
+    reserves: Int,
+    onDismiss: () -> Unit,
+) {
+    val c = LocalKaizenColors.current
+
+    KaizenBottomSheet(visible = visible, onDismiss = onDismiss) {
+        SheetArtCard {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                repeat(3) { index ->
+                    Box(
+                        Modifier
+                            .size(22.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(
+                                if (index < reserves) c.accent else c.creamVariant.copy(alpha = 0.25f)
+                            )
+                    )
+                }
+            }
+        }
+        SheetTitleBody(
+            title = "Reserve blocks",
+            body = "Every 10 days in a row you earn a reserve block (up to 3). If you miss a day, a reserve block repairs the tower on its own and your streak survives. When they run out, only a parachute can save the fall. If the tower falls completely, your reserves start over from zero."
+        )
+        Spacer(Modifier.height(24.dp))
+        SheetPrimaryButton(text = "Got it", onClick = onDismiss)
+    }
+}
+
+@Composable
+private fun TowerDaySheet(
+    day: TowerDay?,
+    onDismiss: () -> Unit,
+) {
+    if (day == null) return
+    KaizenBottomSheet(visible = true, onDismiss = onDismiss) {
+        SheetTitleBody(
+            title = formatTowerDate(day.date),
+            body = buildString {
+                append(
+                    if (day.repaired) {
+                        "Repaired day · the tower held up"
+                    } else {
+                        "${day.sessions} sessions · ${day.minutes} minutes"
+                    }
+                )
+                if (day.isFirstBlock) append("\n\n« This is where it all began »")
+            }
+        )
+        Spacer(Modifier.height(24.dp))
+        SheetPrimaryButton(text = "Done", onClick = onDismiss)
+    }
+}
+
+@Composable
+private fun TowerDigitDisplay(
+    text: String,
+    height: Dp,
+    maxCellSize: Dp,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    val maxCellPx = with(LocalDensity.current) { maxCellSize.toPx() }
+    Canvas(modifier.height(height)) {
+        val columns = text.length * 4 - 1
+        if (columns <= 0) return@Canvas
+        val cell = minOf(maxCellPx, size.height / 5f, size.width / columns)
+        val glyphWidth = columns * cell
+        val left = (size.width - glyphWidth) / 2f
+        val top = (size.height - 5f * cell) / 2f
+        text.forEachIndexed { index, character ->
+            val glyph = PixelFont.glyphs[character] ?: return@forEachIndexed
+            glyph.forEachIndexed { row, pattern ->
+                pattern.forEachIndexed { column, bit ->
+                    if (bit == '1') {
+                        val gap = cell * 0.16f
+                        drawRect(
+                            color = color,
+                            topLeft = Offset(
+                                left + (index * 4 + column) * cell + gap / 2f,
+                                top + row * cell + gap / 2f,
+                            ),
+                            size = Size(cell - gap, cell - gap)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+internal fun towerDayQualifies(
+    date: String,
+    minutes: Int,
+    fiveMinuteSince: String,
+    repaired: Boolean,
+): Boolean {
+    if (repaired) return true
+    val requiredMinutes = if (date >= fiveMinuteSince) 5 else 1
+    return minutes >= requiredMinutes
+}
+
+internal fun shiftDayKey(day: String, amount: Int): String? {
+    val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(day) ?: return null
+    val calendar = Calendar.getInstance().apply {
+        time = date
+        add(Calendar.DAY_OF_YEAR, amount)
+    }
+    return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(calendar.time)
+}
+
+internal fun calculateTowerReserves(
+    eligibleDates: Set<String>,
+    repairedDates: Set<String>,
+    today: String,
+): Int {
+    if (eligibleDates.isEmpty()) return 3
+    var reserves = 3
+    var consecutiveDays = 0
+    val lastEligibleDate = eligibleDates.maxOrNull() ?: return reserves
+    var cursor = eligibleDates.minOrNull() ?: return reserves
+    var count = 0
+    while (cursor <= today && count < 36_600) {
+        if (cursor in eligibleDates) {
+            consecutiveDays++
+            if (consecutiveDays % 10 == 0) reserves = minOf(3, reserves + 1)
+            if (cursor in repairedDates && reserves > 0) {
+                reserves--
+                consecutiveDays = 0
+            }
+        } else if (cursor < lastEligibleDate) {
+            reserves = 3
+            consecutiveDays = 0
+        }
+        cursor = shiftDayKey(cursor, 1) ?: break
+        count++
+    }
+    return reserves
+}
+
+internal fun findTowerRepairCandidates(
+    dayMinutes: Map<String, Int>,
+    repairedDates: Set<String>,
+    fiveMinuteSince: String,
+    today: String,
+): List<String> {
+    val missedDates = mutableListOf<String>()
+    var cursor = shiftDayKey(today, -1) ?: return emptyList()
+    var foundPriorDay = false
+    for (index in 0 until 5) {
+        if (
+            towerDayQualifies(
+                cursor,
+                dayMinutes[cursor] ?: 0,
+                fiveMinuteSince,
+                cursor in repairedDates,
+            )
+        ) {
+            foundPriorDay = true
+            break
+        }
+        missedDates.add(cursor)
+        cursor = shiftDayKey(cursor, -1) ?: return emptyList()
+    }
+    if (missedDates.isEmpty() || !foundPriorDay) return emptyList()
+
+    repeat(3_660) {
+        val qualifies = towerDayQualifies(
+            cursor,
+            dayMinutes[cursor] ?: 0,
+            fiveMinuteSince,
+            cursor in repairedDates,
+        )
+        if (!qualifies) return emptyList()
+        if (
+            towerDayQualifies(
+                cursor,
+                dayMinutes[cursor] ?: 0,
+                fiveMinuteSince,
+                repaired = false,
+            )
+        ) {
+            return missedDates
+        }
+        cursor = shiftDayKey(cursor, -1) ?: return emptyList()
+    }
+    return emptyList()
+}
+
+private fun formatTowerDate(day: String): String {
+    val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(day) ?: return day
+    return SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(date)
 }
 
 private fun formatTowerMinutes(minutes: Int): String {

@@ -331,6 +331,21 @@ class Prefs private constructor(context: Context) {
         get() = sp.getInt(K_BEST_STREAK, 0)
         set(value) = sp.edit().putInt(K_BEST_STREAK, value).apply()
 
+    var streakFiveMinuteSince: String
+        get() = sp.getString(K_STREAK_FIVE_MINUTE_SINCE, null) ?: TimeUtils.dayKey().also {
+            sp.edit().putString(K_STREAK_FIVE_MINUTE_SINCE, it).commit()
+        }
+        set(value) = sp.edit().putString(K_STREAK_FIVE_MINUTE_SINCE, value).apply()
+
+    var repairedStreakDays: Set<String>
+        get() = (sp.getString(K_REPAIRED_STREAK_DAYS, "") ?: "")
+            .split("#")
+            .filter(String::isNotBlank)
+            .toSet()
+        set(value) = sp.edit()
+            .putString(K_REPAIRED_STREAK_DAYS, value.sorted().joinToString("#"))
+            .apply()
+
     companion object {
         private const val NAME = "kaizenly"
         private const val SEP = "\u001F"
@@ -368,6 +383,8 @@ class Prefs private constructor(context: Context) {
         private const val K_STATS_UNTIL = "stats_logged_until"
         private const val K_STREAK_SINCE = "streak_since"
         private const val K_BEST_STREAK = "best_streak"
+        private const val K_STREAK_FIVE_MINUTE_SINCE = "streak5_since"
+        private const val K_REPAIRED_STREAK_DAYS = "repaired_days"
         private const val K_THEME_MODE = "theme_mode"
         private const val K_STREAK_REMINDERS = "streak_reminders"
         private const val K_ROUTINE_OWN_BAG = "routine_own_bag"
