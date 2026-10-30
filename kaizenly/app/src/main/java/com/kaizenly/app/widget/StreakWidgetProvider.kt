@@ -224,7 +224,7 @@ class StreakWidgetProvider : AppWidgetProvider() {
         private val INK_DARK = 0xFFFBECE1.toInt()
         private val INK_LIGHT = 0xFF2C2A29.toInt()
         private val QUIET_DARK = 0x29FBECE1
-        private val QUIET_LIGHT = 0x292C2A29
+        private val QUIET_LIGHT = 0x662C2A29
         private val ACCENT_DARK = 0xFFF55314.toInt()
         private val ACCENT_LIGHT = 0xFFF55314.toInt()
 
