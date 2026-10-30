@@ -269,8 +269,15 @@ fun BlockSessionScreen(
         onDispose { Soundscape.stop() }
     }
 
-    // h9.c.f(int,int): the sound thins out over the last 15 s of the session.
-    LaunchedEffect(remaining) { Soundscape.setRemainingSeconds(remaining.toInt()) }
+    // h9.c.f(int,int) via z8.s1's per-second tick: remaining seconds plus the
+    // largest remaining value seen so far (blockit's W1), which is what sizes
+    // the 15..90 s fade window and the "air" factor.
+    var maxRemaining by remember { mutableIntStateOf(0) }
+    LaunchedEffect(remaining) {
+        val secondsLeft = remaining.toInt()
+        if (secondsLeft > maxRemaining) maxRemaining = secondsLeft
+        Soundscape.setTiming(secondsLeft, maxOf(maxRemaining, 1))
+    }
 
     // valigiaInfo: 320 ms fade + rise, dismisses itself after 6 s with 240 ms EaseIn.
     LaunchedEffect(bagInfo) {
