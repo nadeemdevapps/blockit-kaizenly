@@ -3,10 +3,16 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Bottom-left white rounded parallelogram -->
     <path
-        android:fillColor="#6FE7B7"
-        android:pathData="M54,26a28,28 0 1,0 0.001,0z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M22,72c-3,0 -5.5,2 -5.5,5v16c0,3 2.5,5 5.5,5h32c3,0 5.5,-2 5.5,-5v-16c0,-3 -2.5,-5 -5.5,-5z" />
+    <!-- Middle white parallelogram (part of K shape) -->
     <path
-        android:fillColor="#0B0F0E"
-        android:pathData="M44,38h7v13.5L63,38h9L58.5,53.5 73,70h-9.5L51,56.5V70h-7z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M44,44c-2,0 -4,1.5 -4,3.5v16c0,2 2,5.5 4,5.5h20c2,0 4,-1.5 4,-3.5v-16c0,-2 -2,-5.5 -4,-5.5z" />
+    <!-- Top-right orange rounded square -->
+    <path
+        android:fillColor="#FF6B00"
+        android:pathData="M72,22c-3,0 -5.5,2 -5.5,5v16c0,3 2.5,5 5.5,5h20c3,0 5.5,-2 5.5,-5v-16c0,-3 -2.5,-5 -5.5,-5z" />
 </vector>
