@@ -187,11 +187,17 @@ class PresetWidgetProvider : AppWidgetProvider() {
             val textIds = intArrayOf(
                 R.id.widget_preset1_text, R.id.widget_preset2_text, R.id.widget_preset3_text
             )
-            val sizeSp = presetTextSizeSp(contentH, presets.size, density)
+            val dynamicSpacing = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            val sizeSp = WidgetArt.presetTextSizeSp(
+                contentW,
+                contentH,
+                presets.size,
+                dynamicSpacing
+            )
             val padV = clampPx(contentH, 2f, 8f, 0.14f)
             val padH = clampPx(max(1, contentW / 2), 4f, 14f, 0.08f)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val gap = WidgetArt.boxGap(contentH, presets.size)
+            if (dynamicSpacing) {
+                val gap = WidgetArt.boxGap(contentH, presets.size, dynamicSpacing)
                 intArrayOf(
                     R.id.widget_preset1,
                     R.id.widget_preset2,
@@ -294,7 +300,8 @@ class PresetWidgetProvider : AppWidgetProvider() {
             val iconPadding = WidgetArt.presetIconVerticalPaddingPx(
                 contentH,
                 presets.size,
-                density
+                density,
+                dynamicSpacing
             )
             views.setViewPadding(R.id.widget_play_icon, 0, iconPadding, 0, iconPadding)
             views.setViewPadding(R.id.widget_add_icon, 0, iconPadding, 0, iconPadding)
@@ -321,16 +328,6 @@ class PresetWidgetProvider : AppWidgetProvider() {
         } catch (_: Throwable) {
             // RemoteViews failures must not crash the host process.
         }
-    }
-
-    /** `WidgetPresetProvider.e()` converted to dp. */
-    private fun presetTextSizeSp(heightDp: Int, count: Int, density: Float): Float {
-        val box = WidgetArt.boxHeight(heightDp, count)
-        val gap = WidgetArt.boxGap(heightDp, count)
-        val fromHeight = max(1f, box - 2f * clamp(box * 0.14f, 2f, 8f)) / 1.28f
-        val halfWidth = (box * 2.2f) / 2f
-        val fromWidth = max(1f, halfWidth - 2f * clamp(halfWidth * 0.08f, 4f, 14f)) / 3.1f
-        return max(6f, min(24f, min(fromHeight, fromWidth)))
     }
 
     private fun clamp(value: Float, low: Float, high: Float): Float =

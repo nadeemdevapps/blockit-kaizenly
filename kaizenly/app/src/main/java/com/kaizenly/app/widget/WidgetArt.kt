@@ -115,7 +115,8 @@ object WidgetArt {
     }
 
     /** `WidgetPresetProvider.a()`: API 31+ gap between boxes, 3..8 dp. */
-    fun boxGap(heightDp: Int, count: Int): Float {
+    fun boxGap(heightDp: Int, count: Int, dynamicSpacing: Boolean = true): Float {
+        if (!dynamicSpacing) return 8f
         val units = count + if (count < 3) 1 else 0
         return max(3f, min(8f, (heightDp / (units + 1)) * 0.2f))
     }
@@ -125,17 +126,36 @@ object WidgetArt {
         max(1f, (if (countdown) contentWidthDp else contentWidthDp * 0.545f) - 32f)
 
     /** `WidgetPresetProvider.e()`: usable height of one box. */
-    fun boxHeight(heightDp: Int, count: Int): Float {
+    fun boxHeight(heightDp: Int, count: Int, dynamicSpacing: Boolean = true): Float {
         val units = count + if (count < 3) 1 else 0
-        return max(1f, (heightDp - boxGap(heightDp, count) * units) / (units + 1))
+        return max(1f, (heightDp - boxGap(heightDp, count, dynamicSpacing) * units) / (units + 1))
     }
 
     /** `WidgetPresetProvider.b()`: vertical inset applied to the add and play icons. */
-    fun presetIconVerticalPaddingPx(heightDp: Int, count: Int, density: Float): Int {
-        val boxHeight = boxHeight(heightDp, count)
+    fun presetIconVerticalPaddingPx(
+        heightDp: Int,
+        count: Int,
+        density: Float,
+        dynamicSpacing: Boolean = true,
+    ): Int {
+        val boxHeight = boxHeight(heightDp, count, dynamicSpacing)
         val boxHeightPx = (boxHeight * density).roundToInt()
         val iconHeightPx = (max(14f, min(28f, boxHeight * 0.5f)) * density).roundToInt()
         return max(0, (boxHeightPx - iconHeightPx) / 2)
+    }
+
+    /** `WidgetPresetProvider.b()`: the source's height- and width-constrained preset text size. */
+    fun presetTextSizeSp(
+        widthDp: Int,
+        heightDp: Int,
+        count: Int,
+        dynamicSpacing: Boolean = true,
+    ): Float {
+        val box = boxHeight(heightDp, count, dynamicSpacing)
+        val fromHeight = max(1f, box - 2f * clamp(box * 0.14f, 2f, 8f)) / 1.28f
+        val halfWidth = max(1f, (widthDp - 8f) / 2.2f)
+        val fromWidth = max(1f, halfWidth - 2f * clamp(halfWidth * 0.08f, 4f, 14f)) / 3.1f
+        return max(6f, min(24f, min(fromHeight, fromWidth)))
     }
 
     /** `WidgetPresetProvider.g()`: stacked digits win when they are bigger. */
@@ -299,26 +319,49 @@ object WidgetArt {
         cell: Float,
         dim: Boolean,
     ) {
+        val number = numberBitmap(label, cell)
+        val bitmapPaint = if (dim) Paint(Paint.ANTI_ALIAS_FLAG).apply { alpha = 90 } else null
+        canvas.drawBitmap(number, left, top, bitmapPaint)
+        number.recycle()
+    }
+
+    internal fun numberBitmap(label: String, cell: Float): Bitmap {
+        val pixelCell = max(1, cell.roundToInt())
+        val number = Bitmap.createBitmap(
+            max(1, (label.length * 4 - 1) * pixelCell),
+            pixelCell * 5,
+            Bitmap.Config.ARGB_8888
+        )
+        val numberCanvas = Canvas(number)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFFFFFFFF.toInt()
             style = Paint.Style.FILL
-            alpha = if (dim) 90 else 255
         }
-        var cx = left
+        var cx = 0
         label.forEach { ch ->
             val glyph = glyph(ch) ?: return@forEach
             glyph.forEachIndexed { row, line ->
                 line.forEachIndexed { col, bit ->
                     if (bit == '1') {
-                        val x = cx + col * cell
-                        val y = top + row * cell
-                        canvas.drawRect(x, y, x + cell, y + cell, paint)
+                        val x = (cx + col) * pixelCell
+                        val y = row * pixelCell
+                        numberCanvas.drawRect(
+                            x.toFloat(),
+                            y.toFloat(),
+                            (x + pixelCell).toFloat(),
+                            (y + pixelCell).toFloat(),
+                            paint
+                        )
                     }
                 }
             }
-            cx += cell * 4f
+            cx += 4
         }
+        return number
     }
+
+    private fun clamp(value: Float, low: Float, high: Float): Float =
+        max(low, min(high, value))
 
     /** `d9.e.c()`: one week row of seven rounded-agnostic cells. */
     private fun drawWeekRow(

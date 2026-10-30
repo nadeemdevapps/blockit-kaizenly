@@ -31,4 +31,12 @@ class WidgetArtTest {
     fun presetIconsUseTheReferenceVerticalInset() {
         assertEquals(21, WidgetArt.presetIconVerticalPaddingPx(133, count = 2, density = 3f))
     }
+
+    @Test
+    fun presetTextUsesBothReferenceWidthAndHeightLimits() {
+        assertEquals(15.91875f, WidgetArt.presetTextSizeSp(276, 133, count = 2), 0.001f)
+        assertEquals(12.374f, WidgetArt.presetTextSizeSp(110, 133, count = 2), 0.01f)
+        assertEquals(8f, WidgetArt.boxGap(133, count = 2, dynamicSpacing = false), 0.001f)
+    }
+
 }
