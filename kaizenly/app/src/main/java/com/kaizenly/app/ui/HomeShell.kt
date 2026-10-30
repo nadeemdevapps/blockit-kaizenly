@@ -85,6 +85,7 @@ fun HomeShell(
     onBuyParachutes: (Int, Int) -> Unit,
     onRoutineChanged: () -> Unit,
     initialMinutes: Int? = null,
+    initialShowTower: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val c = LocalKaizenColors.current
@@ -110,7 +111,7 @@ fun HomeShell(
     }
     var customEditor by rememberSaveable { mutableStateOf(false) }
     var pendingStart by remember { mutableStateOf<Int?>(null) }
-    var showTower by rememberSaveable { mutableStateOf(false) }
+    var showTower by rememberSaveable { mutableStateOf(initialShowTower) }
     var closingTower by remember { mutableStateOf(false) }
     var streakBadgeBounds by remember { mutableStateOf<Rect?>(null) }
     var towerPillBounds by remember { mutableStateOf<Rect?>(null) }

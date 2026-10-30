@@ -174,6 +174,7 @@ class StreakWidgetProvider : AppWidgetProvider() {
                         widgetId * 10 + 7,
                         Intent(context, MainActivity::class.java).apply {
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                            putExtra(MainActivity.EXTRA_OPEN_TOWER, true)
                         },
                         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )

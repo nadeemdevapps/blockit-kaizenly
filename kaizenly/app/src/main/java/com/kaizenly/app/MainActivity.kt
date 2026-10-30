@@ -52,10 +52,14 @@ class MainActivity : ComponentActivity() {
 
         /** Widget: start a session with this duration right away (overlay in a later loop). */
         const val EXTRA_START_SESSION_MINUTES = "start_session_minutes"
+
+        /** Widget: open the tower/streak page instead of home. */
+        const val EXTRA_OPEN_TOWER = "open_tower"
     }
 
     private var timerExtra by mutableStateOf<Int?>(null)
     private var startExtra by mutableStateOf<Int?>(null)
+    private var openTowerExtra by mutableStateOf<Boolean>(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -66,9 +70,11 @@ class MainActivity : ComponentActivity() {
             KaizenlyRoot(
                 initialMinutes = timerExtra,
                 startMinutes = startExtra,
+                openTower = openTowerExtra,
                 onExtrasConsumed = {
                     timerExtra = null
                     startExtra = null
+                    openTowerExtra = false
                 }
             )
         }
@@ -92,6 +98,10 @@ class MainActivity : ComponentActivity() {
             startExtra = start
             intent.removeExtra(EXTRA_START_SESSION_MINUTES)
         }
+        if (intent.getBooleanExtra(EXTRA_OPEN_TOWER, false)) {
+            openTowerExtra = true
+            intent.removeExtra(EXTRA_OPEN_TOWER)
+        }
     }
 
     override fun onResume() {
@@ -108,6 +118,7 @@ private enum class Sheet { NONE, SETTINGS, PROFILE, PREMIUM, INFO }
 private fun KaizenlyRoot(
     initialMinutes: Int? = null,
     startMinutes: Int? = null,
+    openTower: Boolean = false,
     onExtrasConsumed: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -253,7 +264,8 @@ private fun KaizenlyRoot(
                                 RoutineScheduler.rescheduleAll(context)
                                 revision++
                             },
-                            initialMinutes = initialMinutes
+                            initialMinutes = initialMinutes,
+                            initialShowTower = openTower
                         )
 
                         when (sheet) {
