@@ -996,21 +996,22 @@ private fun TowerDigitDisplay(
         if (columns <= 0) return@Canvas
         val cell = minOf(maxCellPx, size.height / 5f, size.width / columns)
         val glyphWidth = columns * cell
-        val left = (size.width - glyphWidth) / 2f
+        // Left-aligned inside its allocated pill space (Blockit renders the number at the
+        // left side of the pill, cells edge-to-edge with no intra-cell gaps).
+        val left = 0f
         val top = (size.height - 5f * cell) / 2f
         text.forEachIndexed { index, character ->
             val glyph = PixelFont.glyphs[character] ?: return@forEachIndexed
             glyph.forEachIndexed { row, pattern ->
                 pattern.forEachIndexed { column, bit ->
                     if (bit == '1') {
-                        val gap = cell * 0.16f
                         drawRect(
                             color = color,
                             topLeft = Offset(
-                                left + (index * 4 + column) * cell + gap / 2f,
-                                top + row * cell + gap / 2f,
+                                left + (index * 4 + column) * cell,
+                                top + row * cell,
                             ),
-                            size = Size(cell - gap, cell - gap)
+                            size = Size(cell, cell)
                         )
                     }
                 }
