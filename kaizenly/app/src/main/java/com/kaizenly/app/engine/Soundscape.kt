@@ -281,19 +281,7 @@ object Soundscape {
 
     private fun render(audio: AudioTrack, synth: Synth) {
         val out = ShortArray(2048)
-
-        // h9.c.c() locals, kept across blocks exactly like the original loop.
-        var synthIndex = sound // i8
-        var filterC = POLE_SPEAKER // fC, starts at f3748y
-        var cross = 1f // f14
-        var fade = 1f // f15 (fade-out flag is never set in blockit)
-        var gainSmooth = 0f // fC2
-        var prevFiltered = 0f // f10
-        var lastOut = 0f // f16
-        var rawSample = 0f // f17
-        var acc = 0f // f18
-        var accPrev = 0f // f19
-        var peak = 0f // f20
+        val chain = OutputChain(sound)
         var speaker = 1 // i10
         var blocks = 0 // i11
 
@@ -308,49 +296,10 @@ object Soundscape {
             val thin = thinActive
 
             for (i in 0 until 2048) {
-                if (synthIndex != index) {
-                    cross -= 1.5117157E-4f
-                    if (cross <= 0f) {
-                        synthIndex = index
-                        cross = 0f
-                    }
-                } else if (cross < 1f) {
-                    cross += 9.0702946E-5f
-                    if (cross > 1f) cross = 1f
-                }
-
-                val value = synth.sample(synthIndex, blockGain, air, thin)
-                if (value.isNaN()) {
-                    synth.reset()
-                    rawSample = 0f
-                    prevFiltered = 0f
-                    acc = 0f
-                    accPrev = 0f
-                    peak = 0f
-                    lastOut = 0f
-                } else {
-                    rawSample = value
-                    prevFiltered = lastOut
-                }
-
-                gainSmooth = pole(blockGain, gainSmooth, 0.0012f)
-                filterC = pole(if (speaker != 0) POLE_SPEAKER else POLE_OTHER, filterC, 5.0E-4f)
-
-                val step = ((prevFiltered + rawSample) - rawSample) * filterC
-                acc = ((acc + step) - accPrev) * filterC
-
-                var sample = SOUND_GAIN[synthIndex] * acc * 0.5f * gainSmooth * cross * fade
-                val magnitude = abs(sample)
-                peak = if (magnitude > peak) magnitude else peak * 0.99993f
-                if (peak > 0.22f) sample *= 0.22f / peak
-                if (sample > 0.35f) {
-                    sample = tanh((sample - 0.35f) / 0.15f) * 0.15f + 0.35f
-                } else if (sample < -0.35f) {
-                    sample = -0.35f - (tanh((-sample - 0.35f) / 0.15f) * 0.15f)
-                }
-                out[i] = (sample * 32000f).toInt().toShort()
-                lastOut = step
-                accPrev = step
+                val synthIndex = chain.crossfadeTo(index)
+                val raw = synth.sample(synthIndex, blockGain, air, thin)
+                if (raw.isNaN()) synth.reset()
+                out[i] = chain.shape(raw, blockGain, speaker)
             }
 
             blocks++
@@ -375,6 +324,93 @@ object Soundscape {
                 stop()
                 return
             }
+        }
+    }
+
+    /**
+     * h9/c.c() output stage, extracted so it can be exercised by unit tests.
+     * Field letters match the decompiled locals (i8/fC/f14/f15/fC2/f10/f16/f17/
+     * f18/f19/f20).
+     */
+    internal class OutputChain(startIndex: Int) {
+
+        var synthIndex = startIndex // i8, lags the requested index
+        private var filterC = POLE_SPEAKER // fC, starts at f3748y
+        private var cross = 1f // f14
+        private val fade = 1f // f15: the fade-out flag is never set in blockit
+        private var gainSmooth = 0f // fC2
+        private var prevFiltered = 0f // f10 = previous f107 (step)
+        private var prevRaw = 0f // f17 carried across samples (v73)
+        private var lastOut = 0f // f16 = previous step
+        private var rawSample = 0f // f17
+        private var acc = 0f // f18
+        private var accPrev = 0f // f19 = previous step
+        private var peak = 0f // f20
+
+        /** Advances the old→new crossfade and returns the index to synthesise. */
+        fun crossfadeTo(index: Int): Int {
+            if (synthIndex != index) {
+                cross -= 1.5117157E-4f
+                if (cross <= 0f) {
+                    synthIndex = index
+                    cross = 0f
+                }
+            } else if (cross < 1f) {
+                cross += 9.0702946E-5f
+                if (cross > 1f) cross = 1f
+            }
+            return synthIndex
+        }
+
+        /**
+         * Mix, filter, limit and quantise one sample.
+         *
+         * smali line ~4439 is `(f10 + f17) - v73`, where v73 is the raw sample
+         * saved at the previous branch entry (i.e. raw[n-1]). jadx printed
+         * `- f17`, which cancels to zero and made the engine silent on device
+         * (regression found 2026-10-30). The faithful chain is a cascade of two
+         * DC blockers:
+         *   step[n] = (step[n-1] + raw[n] - raw[n-1]) * c
+         *   acc[n]  = (acc[n-1] + step[n] - step[n-1]) * c
+         */
+        fun shape(raw: Float, blockGain: Float, speaker: Int): Short {
+            if (raw.isNaN()) {
+                reset()
+                return 0
+            }
+            rawSample = raw
+            prevFiltered = lastOut
+
+            gainSmooth = pole(blockGain, gainSmooth, 0.0012f)
+            filterC = pole(if (speaker != 0) POLE_SPEAKER else POLE_OTHER, filterC, 5.0E-4f)
+
+            val step = ((prevFiltered + rawSample) - prevRaw) * filterC
+            acc = ((acc + step) - accPrev) * filterC
+
+            var sample = SOUND_GAIN[synthIndex] * acc * 0.5f * gainSmooth * cross * fade
+            val magnitude = abs(sample)
+            peak = if (magnitude > peak) magnitude else peak * 0.99993f
+            if (peak > 0.22f) sample *= 0.22f / peak
+            if (sample > 0.35f) {
+                sample = tanh((sample - 0.35f) / 0.15f) * 0.15f + 0.35f
+            } else if (sample < -0.35f) {
+                sample = -0.35f - (tanh((-sample - 0.35f) / 0.15f) * 0.15f)
+            }
+
+            prevRaw = rawSample
+            lastOut = step
+            accPrev = step
+            return (sample * 32000f).toInt().toShort()
+        }
+
+        fun reset() {
+            rawSample = 0f
+            prevFiltered = 0f
+            prevRaw = 0f
+            acc = 0f
+            accPrev = 0f
+            peak = 0f
+            lastOut = 0f
         }
     }
 

@@ -898,7 +898,35 @@ private fun SoundCard(
                 Modifier
                     .fillMaxSize()
                     // measured: blockit's eq column sits 1 dp lower and 0.5 dp left.
-                    .offset(x = (-0.5).dp, y = 1.dp),
+                    .offset(x = (-0.5).dp, y = 1.dp)
+                    // Tap toggles playback, drags belong to the pager. The handler
+                    // lives inside the page so the pager still receives drags.
+                    .pointerInput(page) {
+                        val touchSlop = viewConfiguration.touchSlop
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val start = down.position
+                            var dragged = false
+                            while (true) {
+                                val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                                if ((change.position - start).getDistance() > touchSlop) dragged = true
+                                if (!change.pressed) break
+                            }
+                            if (dragged) return@awaitEachGesture
+                            if (hapticsEnabled) haptics.tap()
+                            if (prefs.soundOn) {
+                                prefs.soundOn = false
+                                prefs.soundIndex = page
+                                Soundscape.stop()
+                            } else if (page >= 1 && !unlocked) {
+                                onLocked()
+                            } else {
+                                prefs.soundIndex = page
+                                prefs.soundOn = true
+                                Soundscape.play(context, page)
+                            }
+                        }
+                    },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -923,37 +951,6 @@ private fun SoundCard(
                 )
             }
         }
-
-        // Tap toggles the sound: `A2(true)` / `u2(page)`.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        awaitFirstDown(requireUnconsumed = false)
-                        var released = false
-                        while (!released) {
-                            val event = awaitPointerEvent()
-                            released = event.changes.none { it.pressed }
-                        }
-                        if (hapticsEnabled) haptics.tap()
-                        if (prefs.soundOn) {
-                            prefs.soundOn = false
-                            prefs.soundIndex = pager.currentPage
-                            Soundscape.stop()
-                        } else {
-                            val page = pager.currentPage
-                            if (page >= 1 && !unlocked) {
-                                onLocked()
-                            } else {
-                                prefs.soundIndex = page
-                                prefs.soundOn = true
-                                Soundscape.play(context, page)
-                            }
-                        }
-                    }
-                }
-        )
 
         // Page dots: alpha = (1 - min(1, |i - f|)) * 0.68 + 0.22, active lifts 4dp.
         val f = pager.currentPage + pager.currentPageOffsetFraction

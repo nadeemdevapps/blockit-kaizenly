@@ -1,5 +1,6 @@
 package com.kaizenly.app.engine
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
@@ -43,5 +44,47 @@ class SoundSynthTest {
         val (dayRms, _, _) = run(Soundscape.RAIN, air = 1f, thin = true)
         val (idleRms, _, _) = run(Soundscape.RAIN, air = 1f, thin = false)
         assertTrue("idle rain should not exceed active rain", idleRms <= dayRms * 1.5)
+    }
+
+    /**
+     * Regression guard for the output stage: a wrong filter expression made the
+     * whole engine silent on device (2026-10-30). The full chain must emit
+     * audible 16-bit samples for every sound.
+     */
+    @Test
+    fun outputChainIsAudibleForEverySound() {
+        for (index in 0..3) {
+            val synth = Soundscape.Synth(987_654_321L)
+            val chain = Soundscape.OutputChain(index)
+            var energy = 0.0
+            var peak = 0
+            val samples = 44_100 * 2
+            for (i in 0 until samples) {
+                val synthIndex = chain.crossfadeTo(index)
+                val raw = synth.sample(synthIndex, 0.9f, 1f, true)
+                val pcm = chain.shape(raw, 0.9f, 1).toInt()
+                energy += pcm.toDouble() * pcm
+                if (abs(pcm) > peak) peak = abs(pcm)
+            }
+            val rms = sqrt(energy / samples)
+            println("chain sound=$index rms=$rms peak=$peak")
+            assertTrue("sound $index silent after output stage (rms=$rms)", rms > 200.0)
+            assertTrue("sound $index clips after output stage (peak=$peak)", peak <= 32767)
+        }
+    }
+
+    @Test
+    fun crossfadeKeepsTheOldIndexUntilItFadesOut() {
+        val chain = Soundscape.OutputChain(Soundscape.RAIN)
+        assertEquals(Soundscape.RAIN, chain.crossfadeTo(Soundscape.WAVES))
+        var switched = 0
+        for (i in 0 until 20_000) {
+            if (chain.crossfadeTo(Soundscape.WAVES) == Soundscape.WAVES) {
+                switched = i
+                break
+            }
+        }
+        // 1 / 1.5117157E-4 ≈ 6615 samples to fade the old sound out.
+        assertTrue("old sound should hold ~6615 samples, switched after $switched", switched in 6000..7000)
     }
 }
