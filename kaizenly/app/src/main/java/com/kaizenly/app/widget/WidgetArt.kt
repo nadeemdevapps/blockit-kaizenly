@@ -114,14 +114,28 @@ object WidgetArt {
         return bmp
     }
 
-    /** `WidgetPresetProvider.a()`: gap between the boxes, 3..8 dp. */
-    fun boxGap(heightDp: Int, count: Int): Float =
-        max(3f, min(8f, (heightDp / (count + if (count < 3) 1 else 0) + 1) * 0.2f))
+    /** `WidgetPresetProvider.a()`: API 31+ gap between boxes, 3..8 dp. */
+    fun boxGap(heightDp: Int, count: Int): Float {
+        val units = count + if (count < 3) 1 else 0
+        return max(3f, min(8f, (heightDp / (units + 1)) * 0.2f))
+    }
+
+    /** `WidgetPresetProvider.b()`: width available to the hero timer for each mode. */
+    fun presetHeroWidth(contentWidthDp: Float, countdown: Boolean): Float =
+        max(1f, (if (countdown) contentWidthDp else contentWidthDp * 0.545f) - 32f)
 
     /** `WidgetPresetProvider.e()`: usable height of one box. */
     fun boxHeight(heightDp: Int, count: Int): Float {
         val units = count + if (count < 3) 1 else 0
         return max(1f, (heightDp - boxGap(heightDp, count) * units) / (units + 1))
+    }
+
+    /** `WidgetPresetProvider.b()`: vertical inset applied to the add and play icons. */
+    fun presetIconVerticalPaddingPx(heightDp: Int, count: Int, density: Float): Int {
+        val boxHeight = boxHeight(heightDp, count)
+        val boxHeightPx = (boxHeight * density).roundToInt()
+        val iconHeightPx = (max(14f, min(28f, boxHeight * 0.5f)) * density).roundToInt()
+        return max(0, (boxHeightPx - iconHeightPx) / 2)
     }
 
     /** `WidgetPresetProvider.g()`: stacked digits win when they are bigger. */

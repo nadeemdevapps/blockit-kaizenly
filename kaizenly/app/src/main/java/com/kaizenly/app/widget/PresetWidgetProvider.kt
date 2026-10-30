@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.util.TypedValue
 import android.widget.RemoteViews
@@ -135,11 +136,11 @@ class PresetWidgetProvider : AppWidgetProvider() {
 
             val cell = (15f * density).roundToInt()
             val stacked = WidgetArt.useStackedDigits(
-                contentW.toFloat(),
+                WidgetArt.presetHeroWidth(contentW.toFloat(), countdown),
                 max(1f, contentH - 40f)
             )
             val heroText = if (countdown) {
-                WidgetArt.timerText(((remaining + 59_999L) / 60_000L).toInt().coerceAtLeast(0))
+                WidgetArt.timerText((remaining / 60_000.0).roundToInt().coerceAtLeast(1))
             } else {
                 WidgetArt.timerText(selectedMinutes)
             }
@@ -189,6 +190,15 @@ class PresetWidgetProvider : AppWidgetProvider() {
             val sizeSp = presetTextSizeSp(contentH, presets.size, density)
             val padV = clampPx(contentH, 2f, 8f, 0.14f)
             val padH = clampPx(max(1, contentW / 2), 4f, 14f, 0.08f)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val gap = WidgetArt.boxGap(contentH, presets.size)
+                intArrayOf(
+                    R.id.widget_preset1,
+                    R.id.widget_preset2,
+                    R.id.widget_preset3,
+                    R.id.widget_add_box
+                ).forEach { views.setViewLayoutMargin(it, 3, gap, TypedValue.COMPLEX_UNIT_DIP) }
+            }
 
             for (index in 0..2) {
                 val exists = index < presets.size
@@ -201,7 +211,11 @@ class PresetWidgetProvider : AppWidgetProvider() {
                 views.setInt(
                     boxIds[index],
                     "setBackgroundResource",
-                    if (active) R.drawable.widget_box_filled else R.drawable.widget_box_faded
+                    when {
+                        active -> R.drawable.widget_box_filled
+                        dark -> R.drawable.widget_box_faded
+                        else -> R.drawable.widget_box_faded_light
+                    }
                 )
                 views.setTextViewText(textIds[index], WidgetArt.timerText(presets[index]))
                 views.setTextColor(
@@ -253,6 +267,11 @@ class PresetWidgetProvider : AppWidgetProvider() {
                 if (canAdd) android.view.View.VISIBLE else android.view.View.GONE
             )
             if (canAdd) {
+                views.setInt(
+                    R.id.widget_add_box,
+                    "setBackgroundResource",
+                    if (dark) R.drawable.widget_box_faded else R.drawable.widget_box_faded_light
+                )
                 views.setOnClickPendingIntent(
                     R.id.widget_add_box,
                     PendingIntent.getActivity(
@@ -272,6 +291,13 @@ class PresetWidgetProvider : AppWidgetProvider() {
                 inkVariant(dark)
             )
             views.setInt(R.id.widget_play_icon, "setColorFilter", ON_ACCENT)
+            val iconPadding = WidgetArt.presetIconVerticalPaddingPx(
+                contentH,
+                presets.size,
+                density
+            )
+            views.setViewPadding(R.id.widget_play_icon, 0, iconPadding, 0, iconPadding)
+            views.setViewPadding(R.id.widget_add_icon, 0, iconPadding, 0, iconPadding)
 
             // Start the selected preset: the session-start overlay arrives in the next
             // loop; until then the main screen starts it directly.

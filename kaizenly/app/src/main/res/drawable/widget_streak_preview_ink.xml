@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="350dp"
+    android:height="100dp"
+    android:viewportWidth="350"
+    android:viewportHeight="100">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M20,15h14v14h-14z M34,15h14v14h-14z M48,15h14v14h-14z M76,15h14v14h-14z M104,15h14v14h-14z M48,29h14v14h-14z M76,29h14v14h-14z M104,29h14v14h-14z M20,43h14v14h-14z M34,43h14v14h-14z M48,43h14v14h-14z M76,43h14v14h-14z M90,43h14v14h-14z M104,43h14v14h-14z M20,57h14v14h-14z M104,57h14v14h-14z M20,71h14v14h-14z M34,71h14v14h-14z M48,71h14v14h-14z M104,71h14v14h-14z M155,6h16v16h-16z M179,6h16v16h-16z M203,6h16v16h-16z M227,6h16v16h-16z M251,6h16v16h-16z M275,6h16v16h-16z M299,6h16v16h-16z M155,30h16v16h-16z M179,30h16v16h-16z M203,30h16v16h-16z M227,30h16v16h-16z M251,30h16v16h-16z M275,30h16v16h-16z M299,30h16v16h-16z M155,54h16v16h-16z M179,54h16v16h-16z M203,54h16v16h-16z M227,54h16v16h-16z M251,54h16v16h-16z M275,54h16v16h-16z M299,54h16v16h-16z M155,78h16v16h-16z M179,78h16v16h-16z M203,78h16v16h-16z M227,78h16v16h-16z M251,78h16v16h-16z M275,78h16v16h-16z" />
+</vector>

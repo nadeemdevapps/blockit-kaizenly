@@ -2,6 +2,6 @@
 <!-- Light-theme widget surface (blockit uses the M3 secondary container). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <corners android:radius="24dp" />
+    <corners android:radius="28dp" />
     <solid android:color="#DBDBDB" />
 </shape>

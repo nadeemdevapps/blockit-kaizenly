@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/widget_bg" />
+    <item
+        android:drawable="@drawable/widget_streak_preview_ink"
+        android:tint="#FBECE1" />
+    <item
+        android:drawable="@drawable/widget_streak_preview_accent"
+        android:tint="#F47442" />
+</layer-list>

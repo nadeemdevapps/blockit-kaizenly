@@ -90,6 +90,7 @@ import com.kaizenly.app.ui.theme.LocalKaizenHaptics
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import java.util.Date
 import kotlin.math.PI
@@ -1042,7 +1043,9 @@ private fun SlideToExit(
     val scope = rememberCoroutineScope()
     val accent = LocalKaizenColors.current.accentDeep
 
-    val pos = remember { Animatable(1f) }        // 1 = right, 0 = left
+    var pos by remember { mutableFloatStateOf(1f) } // 1 = right, 0 = left
+    val posAnimation = remember { Animatable(1f) }
+    var settleJob by remember { mutableStateOf<Job?>(null) }
     val pressScale = remember { Animatable(1f) }
     val shakeX = remember { Animatable(0f) }
     val hintAlpha = remember { Animatable(1f) }
@@ -1061,7 +1064,7 @@ private fun SlideToExit(
     ) {
         val handlePx = with(density) { 76.dp.toPx() }
         val travelPx = (widthPx - handlePx).coerceAtLeast(1f)
-        val f = 1f - pos.value
+        val f = 1f - pos
 
         Text(
             hint,
@@ -1080,7 +1083,7 @@ private fun SlideToExit(
                 .alpha(hintAlpha.value)
         )
 
-        val handleOffsetPx = pos.value * travelPx
+        val handleOffsetPx = pos * travelPx
         Box(
             Modifier
                 .align(Alignment.CenterStart)
@@ -1097,6 +1100,7 @@ private fun SlideToExit(
                 .pointerInput(enabled, travelPx) {
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false)
+                        settleJob?.cancel()
                         if (!enabled) {
                             // SlideToStart.onTouchEvent, !B: 6 dp nudge left over 70 ms then
                             // back over 120 ms (EaseFast); the denied listener fires at once.
@@ -1134,10 +1138,10 @@ private fun SlideToExit(
                             if (change.pressed) {
                                 val dx = change.position.x - lastX
                                 lastX = change.position.x
-                                val next = (pos.value + dx / travelPx).coerceIn(0f, 1f)
+                                val next = (pos + dx / travelPx).coerceIn(0f, 1f)
                                 // Move the handle in the same frame as the touch. Launching a
                                 // coroutine per event made the handle trail the finger.
-                                pos.snapTo(next)
+                                pos = next
                                 val progress = 1f - next
                                 val tick = (progress * 12f).toInt()
                                 if (tick != lastTick) {
@@ -1152,7 +1156,7 @@ private fun SlideToExit(
                             }
                         }
                         val commit = armed
-                        val travelled = 1f - pos.value
+                        val travelled = 1f - pos
                         armed = false
                         lastTick = -1
                         scope.launch { pressScale.animateTo(1f, tween(180, easing = Overshoot25)) }
@@ -1161,18 +1165,25 @@ private fun SlideToExit(
                             hint = "SLIDE TO EXIT"
                             hintAlpha.animateTo(1f, tween(260, easing = EaseA))
                         }
-                        scope.launch {
+                        settleJob = scope.launch {
+                            posAnimation.snapTo(pos)
                             if (commit) {
                                 // UP with the handle at the left: 110 ms EaseFast to rest,
                                 // then the complete runnable (c1 case 5).
-                                pos.animateTo(0f, tween(110, easing = EaseFast))
+                                posAnimation.animateTo(0f, tween(110, easing = EaseFast)) {
+                                    pos = value
+                                }
                                 complete()
-                                pos.snapTo(1f)
+                                pos = 1f
                                 pressScale.snapTo(1f)
                             } else if (travelled <= 0.18f) {
-                                pos.animateTo(1f, tween(110, easing = EaseFast))
+                                posAnimation.animateTo(1f, tween(110, easing = EaseFast)) {
+                                    pos = value
+                                }
                             } else {
-                                pos.animateTo(1f, tween(300, easing = EaseA))
+                                posAnimation.animateTo(1f, tween(300, easing = EaseA)) {
+                                    pos = value
+                                }
                             }
                         }
                     }
