@@ -102,7 +102,9 @@ class LockService : Service() {
         val state = LockManager.state.value
         val remaining = state.remainingSeconds()
         updateNotification(remaining)
-        OverlayController.update(this, remaining)
+        val allowedAppInForeground =
+            BlockAccessibilityService.instance?.isAllowedAppForeground() == true
+        OverlayController.update(this, remaining, allowedAppInForeground)
         guardianTick()
     }
 

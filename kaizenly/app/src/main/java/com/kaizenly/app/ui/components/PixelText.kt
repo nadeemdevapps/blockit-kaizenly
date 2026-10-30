@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.floor
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * 3 x 5 tile font, the same construction the live app uses for its timer.
@@ -162,9 +163,9 @@ fun SquareTimer(
         val heightDp = maxHeight.value.takeIf { it.isFinite() } ?: 0f
         val cellDp = floor(min((widthDp - 28f) / 17f, (heightDp - 8f) / 5f)).coerceAtLeast(1f)
         Canvas(Modifier.fillMaxSize()) {
-            val cell = cellDp.dp.toPx()
-            var x = (size.width - cell * 17f) / 2f
-            val top = (size.height - cell * 5f) / 2f
+            val cell = cellDp.dp.toPx().roundToInt().toFloat()
+            var x = ((size.width - cell * 17f) / 2f).roundToInt().toFloat()
+            val top = ((size.height - cell * 5f) / 2f).roundToInt().toFloat()
             drawTimeDigit(text[0], x, top, cell, color)
             x += cell * 4f
             drawTimeDigit(text[1], x, top, cell, color)

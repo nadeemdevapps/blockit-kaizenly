@@ -784,6 +784,11 @@ class BlockAccessibilityService : AccessibilityService() {
         }
     }
 
+    fun isAllowedAppForeground(): Boolean {
+        val foreground = topAppPackage() ?: return false
+        return foreground != packageName && LockManager.isAllowedPackage(foreground)
+    }
+
     companion object {
         private const val TAG = "KaizenlyEngine"
 

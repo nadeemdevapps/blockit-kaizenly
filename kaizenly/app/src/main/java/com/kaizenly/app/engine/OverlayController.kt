@@ -31,9 +31,9 @@ object OverlayController {
     private var label: TextView? = null
     private var appContext: Context? = null
 
-    fun update(context: Context, remainingSeconds: Long) {
+    fun update(context: Context, remainingSeconds: Long, allowedAppInForeground: Boolean) {
         appContext = context.applicationContext
-        if (!LockManager.isActive() || !Settings.canDrawOverlays(context)) {
+        if (!LockManager.isActive() || !Settings.canDrawOverlays(context) || !allowedAppInForeground) {
             hideAll()
             return
         }
