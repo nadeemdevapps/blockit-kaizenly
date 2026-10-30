@@ -26,8 +26,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.lifecycleScope
 import com.kaizenly.app.core.Prefs
+import com.kaizenly.app.core.TimeUtils
+import com.kaizenly.app.data.SessionRepository
 import com.kaizenly.app.engine.LockManager
+import com.kaizenly.app.ui.screens.calculateTowerReserves
+import com.kaizenly.app.ui.screens.findTowerRepairCandidates
+import com.kaizenly.app.ui.screens.shiftDayKey
+import com.kaizenly.app.ui.screens.towerDayQualifies
 import com.kaizenly.app.engine.RoutineScheduler
 import com.kaizenly.app.ui.HomeShell
 import com.kaizenly.app.ui.components.PermissionSheet
@@ -43,6 +50,7 @@ import com.kaizenly.app.ui.theme.KaizenlyTheme
 import com.kaizenly.app.ui.theme.LocalKaizenColors
 import com.kaizenly.app.ui.theme.LocalKaizenHaptics
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -109,10 +117,77 @@ class MainActivity : ComponentActivity() {
         if (LockManager.isActive()) LockManager.ensureRunning()
         com.kaizenly.app.widget.StreakWidgetProvider.refresh(this)
         com.kaizenly.app.widget.PresetWidgetProvider.refresh(this)
+
+        // Task B: Reserve repair on home resume (Blockit parity).
+        // Blockit calls k9.a.a(this) inside HomeActivity.onResume(); Kaizenly previously only
+        // repaired inside TowerScreen's LaunchedEffect(visible). Run repair here so streak
+        // is corrected as soon as the app opens, before the user reaches Tower.
+        lifecycleScope.launch {
+            runReserveRepair(this@MainActivity)
+        }
     }
 }
 
 private enum class Sheet { NONE, SETTINGS, PROFILE, PREMIUM, INFO }
+
+/**
+ * Task B: Reserve repair on home resume (Blockit parity).
+ * Mirrors TowerScreen's LaunchedEffect(visible) repair logic so streak is corrected
+ * as soon as the app opens, before the user reaches Tower.
+ */
+private suspend fun runReserveRepair(context: android.content.Context) {
+    val prefs = Prefs.get(context)
+    val repo = SessionRepository(context)
+    val all = repo.allSessions()
+    val dayGroups = all.groupBy { it.day }
+    val dayMinutes = dayGroups.mapValues { (_, sessions) ->
+        (sessions.sumOf { it.actualSeconds } / 60).toInt()
+    }
+    val todayKey = TimeUtils.dayKey()
+    val fiveMinuteSince = prefs.streakFiveMinuteSince
+    var repairedDays = prefs.repairedStreakDays
+
+    val repairCandidates = findTowerRepairCandidates(
+        dayMinutes = dayMinutes,
+        repairedDates = repairedDays,
+        fiveMinuteSince = fiveMinuteSince,
+        today = todayKey,
+    )
+    val availableReserves = calculateTowerReserves(
+        (dayMinutes.keys.filter { day ->
+            towerDayQualifies(
+                date = day,
+                minutes = dayMinutes[day] ?: 0,
+                fiveMinuteSince = fiveMinuteSince,
+                repaired = day in repairedDays,
+            )
+        } + repairedDays).toSet(),
+        repairedDays,
+        todayKey,
+    )
+    if (repairCandidates.isNotEmpty() && repairCandidates.size - availableReserves <= 1) {
+        val updatedRepairs = repairedDays.toMutableSet()
+        for (day in repairCandidates.asReversed()) {
+            val remaining = calculateTowerReserves(
+                (dayMinutes.keys.filter { day ->
+                    towerDayQualifies(
+                        date = day,
+                        minutes = dayMinutes[day] ?: 0,
+                        fiveMinuteSince = fiveMinuteSince,
+                        repaired = day in updatedRepairs,
+                    )
+                } + updatedRepairs).toSet(),
+                updatedRepairs,
+                todayKey,
+            )
+            if (remaining <= 0) break
+            updatedRepairs.add(day)
+        }
+        if (updatedRepairs != repairedDays) {
+            prefs.repairedStreakDays = updatedRepairs
+        }
+    }
+}
 
 @Composable
 private fun KaizenlyRoot(
