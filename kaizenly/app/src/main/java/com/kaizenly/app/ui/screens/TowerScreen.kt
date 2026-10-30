@@ -625,31 +625,21 @@ fun TowerScreen(
 
                     Spacer(Modifier.width(8.dp))
 
-                    // Pill streak digit. Blockit (`n2.b()`) always populates
-                    // `towerBarNumber` (setAlpha 1, maxTileSize 7dp) and crossfades it against
-                    // the big centre number on scroll. In the empty (streak 0) state the big
-                    // `towerTotal` is GONE, so the pill keeps alpha 1 and shows "0"; for a live
-                    // streak the digit fades in as the centre number scrolls up under the pill.
-                    val pillDigitAlpha = if (data.streak <= 0) {
-                        1f
-                    } else {
-                        (scrollState.value / 120f).coerceIn(0f, 1f)
-                    }
-                    if (data.streak <= 0 || pillDigitAlpha > 0f) {
-                        TowerDigitDisplay(
-                            text = data.streak.toString(),
-                            height = 36.dp,
-                            maxCellSize = 7.dp,
-                            color = c.cream,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(36.dp)
-                                .padding(vertical = 1.dp)
-                                .graphicsLayer { alpha = pillDigitAlpha * pillContentAlpha }
-                        )
-                    } else {
-                        Spacer(Modifier.weight(1f))
-                    }
+                    // Pill streak digit. Blockit (`n2.b()`) always populates `towerBarNumber`
+                    // (setAlpha 1.0f) — the digit is always present in the pill regardless of
+                    // scroll; only the morph fade (pillContentAlpha) gates it during the open
+                    // transition. Kaizenly's earlier scroll-gated crossfade hid it at scroll 0.
+                    TowerDigitDisplay(
+                        text = data.streak.toString(),
+                        height = 36.dp,
+                        maxCellSize = 7.dp,
+                        color = c.cream,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(36.dp)
+                            .padding(vertical = 1.dp)
+                            .graphicsLayer { alpha = pillContentAlpha }
+                    )
 
                     // Reserve blocks box — matches Blockit `_activity_tower.xml` `towerReserve`:
                     // `reserve_box_bg` (24dp radius, #1f000000), padding 10/7dp, end margin 12dp;
