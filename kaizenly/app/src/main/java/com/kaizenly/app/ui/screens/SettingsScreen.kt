@@ -3,10 +3,14 @@ package com.kaizenly.app.ui.screens
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -26,14 +30,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.kaizenly.app.core.BackupManager
 import com.kaizenly.app.core.Prefs
 import com.kaizenly.app.ui.components.PressScale
 import com.kaizenly.app.ui.components.SledSwitch
@@ -54,6 +62,12 @@ import com.kaizenly.app.ui.components.ThemeSelector
 import com.kaizenly.app.ui.components.rememberKaizenHaptics
 import com.kaizenly.app.ui.theme.LocalKaizenColors
 import com.kaizenly.app.ui.theme.LocalKaizenHaptics
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * Settings, mirroring `_activity_settings.xml` + the two-pass fit ladder in `z8/m3.java`.
@@ -112,6 +126,61 @@ fun SettingsScreen(
     }
 
     BackHandler(enabled = showDndSheet) { showDndSheet = false }
+
+    // ---------------------------------------------------------------- backup
+    val scope = rememberCoroutineScope()
+    var pendingImportJson by remember { mutableStateOf<String?>(null) }
+    var confirmImport by remember { mutableStateOf(false) }
+
+    // Export: create a JSON document the user picks a location for.
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val json = BackupManager.export(context)
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                            out.write(json.toByteArray(Charsets.UTF_8))
+                        } ?: throw IllegalStateException("Could not open the file")
+                    }
+                    Toast.makeText(context, "Backup saved", Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) {
+                    Toast.makeText(
+                        context,
+                        "Export failed: ${e.message ?: "unknown error"}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
+
+    // Import: open a JSON document and read it before the confirm dialog.
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val json = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            input.readBytes().toString(Charsets.UTF_8)
+                        } ?: throw IllegalStateException("Could not read the file")
+                    }
+                    pendingImportJson = json
+                    confirmImport = true
+                } catch (e: Exception) {
+                    Toast.makeText(
+                        context,
+                        "Import failed: ${e.message ?: "unknown error"}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
 
     // Pass 1 of m3.java (the ladder that runs on this device).
     val spacer = 6.dp
@@ -266,6 +335,77 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(spacer))
 
+            // ---------------------------------------------------------- backup
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(c.surfaceVariant)
+                    .padding(start = 12.dp, end = 12.dp, top = rowMargin, bottom = rowMargin)
+            ) {
+                Text("Backup", color = c.cream, fontSize = titleSize, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Export your streak, sessions, bags and routines to a file, " +
+                        "or restore them on another device",
+                    color = c.cream,
+                    fontSize = descSize,
+                    lineHeight = descLine
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PressScale(
+                        onClick = {
+                            if (hapticsEnabled) haptics.tap()
+                            val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
+                            exportLauncher.launch("kaizenly-backup-$stamp.json")
+                        }
+                    ) { m ->
+                        Box(
+                            m
+                                .weight(1f)
+                                .heightIn(min = 44.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(c.accent),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                "Export",
+                                color = c.background,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(vertical = 12.dp)
+                            )
+                        }
+                    }
+                    PressScale(
+                        onClick = {
+                            if (hapticsEnabled) haptics.tap()
+                            importLauncher.launch(arrayOf("application/json", "text/plain"))
+                        }
+                    ) { m ->
+                        Box(
+                            m
+                                .weight(1f)
+                                .heightIn(min = 44.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(c.background),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                "Import",
+                                color = c.cream,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(vertical = 12.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(spacer))
+
             // ---------------------------------------------------------- footer
             Row(Modifier.fillMaxWidth().height(96.dp)) {
                 SettingsFooterCard(
@@ -308,6 +448,71 @@ fun SettingsScreen(
                     requestDndAccess(context)
                 },
                 onDismiss = { showDndSheet = false }
+            )
+        }
+
+        // ---------------------------------------------------------- import confirm
+        if (confirmImport) {
+            AlertDialog(
+                onDismissRequest = {
+                    confirmImport = false
+                    pendingImportJson = null
+                },
+                containerColor = c.sheet,
+                titleContentColor = c.cream,
+                textContentColor = c.creamVariant,
+                title = { Text("Restore this backup?") },
+                text = {
+                    Text(
+                        "Importing replaces everything in kaizenly right now — your " +
+                            "sessions, streak, bags and routines come from the file " +
+                            "instead. This cannot be undone."
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmImport = false
+                        val json = pendingImportJson
+                        pendingImportJson = null
+                        if (json != null) {
+                            scope.launch {
+                                try {
+                                    val result = BackupManager.import(context, json)
+                                    // Routines and reminders were rewritten from the file.
+                                    com.kaizenly.app.engine.RoutineScheduler.rescheduleAll(context)
+                                    com.kaizenly.app.engine.Reminders.schedule(context)
+                                    com.kaizenly.app.widget.StreakWidgetProvider.refresh(context)
+                                    com.kaizenly.app.widget.PresetWidgetProvider.refresh(context)
+                                    onRevision()
+                                    Toast.makeText(
+                                        context,
+                                        "Restored: ${result.sessions} sessions, " +
+                                            "${result.bags} bags, ${result.routines} routines",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                } catch (e: BackupManager.InvalidBackup) {
+                                    Toast.makeText(context, e.message, Toast.LENGTH_LONG).show()
+                                } catch (e: Exception) {
+                                    Toast.makeText(
+                                        context,
+                                        "Import failed: ${e.message ?: "unknown error"}",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
+                        }
+                    }) {
+                        Text("Restore", color = c.accent)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        confirmImport = false
+                        pendingImportJson = null
+                    }) {
+                        Text("Cancel", color = c.creamVariant)
+                    }
+                }
             )
         }
     }
