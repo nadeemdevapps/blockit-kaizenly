@@ -413,32 +413,34 @@ fun SettingsScreen(
             Spacer(Modifier.height(spacer))
 
             // ---------------------------------------------------------- footer
-            Row(Modifier.fillMaxWidth().height(96.dp)) {
-                SettingsFooterCard(
-                    title = if (premium) "You are a Premium User" else "Go Premium",
-                    desc = if (premium) {
-                        "Tap to review your benefits"
-                    } else {
-                        "Long sessions, silence, routines and three suitcases"
-                    },
-                    hideDesc = tight,
-                    titleSize = titleSize,
-                    descSize = descSize,
-                    descLine = descLine,
-                    modifier = Modifier.weight(1f).fillMaxSize(),
-                    onClick = onOpenPremium
-                )
-                Spacer(Modifier.width(6.dp))
-                SettingsFooterCard(
-                    title = "Info",
-                    desc = "Developer and credits",
-                    hideDesc = tight,
-                    titleSize = titleSize,
-                    descSize = descSize,
-                    descLine = descLine,
-                    modifier = Modifier.weight(1f).fillMaxSize(),
-                    onClick = onInfo
-                )
+            Box(Modifier.fillMaxWidth()) {
+                Row(Modifier.height(96.dp)) {
+                    SettingsFooterCard(
+                        title = if (premium) "You are a Premium User" else "Go Premium",
+                        desc = if (premium) {
+                            "Tap to review your benefits"
+                        } else {
+                            "Long sessions, silence, routines and three suitcases"
+                        },
+                        hideDesc = tight,
+                        titleSize = titleSize,
+                        descSize = descSize,
+                        descLine = descLine,
+                        modifier = Modifier.weight(1f),
+                        onClick = onOpenPremium
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    SettingsFooterCard(
+                        title = "Info",
+                        desc = "Developer and credits",
+                        hideDesc = tight,
+                        titleSize = titleSize,
+                        descSize = descSize,
+                        descLine = descLine,
+                        modifier = Modifier.weight(1f),
+                        onClick = onInfo
+                    )
+                }
             }
 
             Spacer(Modifier.height(12.dp))
@@ -582,9 +584,10 @@ private fun SettingsFooterCard(
     onClick: () -> Unit,
 ) {
     val c = LocalKaizenColors.current
-    PressScale(onClick = onClick) { m ->
+    PressScale(onClick = onClick) { pressModifier ->
         Box(
-            m
+            modifier
+                .then(pressModifier)
                 .clip(RoundedCornerShape(12.dp))
                 .background(c.surfaceVariant)
         ) {
