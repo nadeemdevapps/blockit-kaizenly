@@ -70,6 +70,7 @@ object TileFont {
         'N' to arrayOf("1001", "1101", "1011", "1001", "1001"),
         'E' to arrayOf("111", "100", "111", "100", "111"),
         'S' to arrayOf("111", "100", "111", "001", "111"),
+        'K' to arrayOf("101", "101", "110", "101", "101"),
     )
 
     fun glyph(ch: Char): Array<String>? = glyphs[ch]

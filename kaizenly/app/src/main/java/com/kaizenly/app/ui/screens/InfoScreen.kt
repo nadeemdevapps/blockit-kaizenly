@@ -2,37 +2,32 @@ package com.kaizenly.app.ui.screens
 
 import android.content.Intent
 import android.net.Uri
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.Image
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.Icons.Default
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kaizenly.app.BuildConfig
@@ -44,12 +39,18 @@ import com.kaizenly.app.ui.theme.LocalKaizenColors
 /**
  * Info / About screen, mirroring Blockit's `_activity_about.xml` + `AboutActivity`.
  *
- * Geometry (dp) follows Blockit's about layout:
- *  - 44 dp header, 20 dp side padding, 24 dp gap after header
- *  - identity card 56 dp tall with a surfaceVariant square + name
- *  - social cards grid with rounded corners
- *  - divider row of 6 dp tiles with 5 dp gaps
- *  - version text centred at the bottom
+ * Geometry verified against Blockit's layout (dimens.xml, styles.xml):
+ *  - root side padding 20 dp, 44 dp close button, "CREDITS" eyebrow 12 sp / 0.2 ls
+ *  - 24 dp gap after the header, identity row (monogram card + name + role)
+ *  - 6 dp gap, then the link-card grid: each card's outer corner is
+ *    `large_corner` (24 dp) and the inner corners are `small_corner` (12 dp),
+ *    separated by 6 dp spaces — the puzzle-piece look of Blockit's HapticCards
+ *  - 16 dp margin above and below the 9-tile divider (6 dp tiles)
+ *  - version text 12 sp centred at the bottom
+ *
+ * Blockit splits the screen between two developers with layout weights; Kaizenly
+ * has one developer, so the single block is centred between two flexible spacers
+ * instead of leaving the lower half of the screen empty.
  */
 @Composable
 fun InfoScreen(
@@ -59,32 +60,43 @@ fun InfoScreen(
     val c = LocalKaizenColors.current
     val context = LocalContext.current
 
+    val instagramLabel = stringResource(R.string.info_instagram)
+    val instagramUrl = stringResource(R.string.info_instagram_url)
+    val xLabel = stringResource(R.string.info_x)
+    val xUrl = stringResource(R.string.info_x_url)
+    val githubLabel = stringResource(R.string.info_github)
+    val githubUrl = stringResource(R.string.info_github_url)
+    val websiteLabel = stringResource(R.string.info_website)
+    val websiteUrl = stringResource(R.string.info_website_url)
+    val tagline = stringResource(R.string.app_tagline)
+
     Box(modifier.fillMaxSize().background(c.background)) {
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(start = 20.dp, end = 20.dp)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
         ) {
             // ---------------------------------------------------------- header
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(44.dp)
-                    .padding(top = 4.dp)
+                    .height(48.dp),
+                contentAlignment = Alignment.Center
             ) {
                 PressScale(onClick = onClose) { m ->
                     Box(
                         m
                             .align(Alignment.CenterStart)
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(22.dp)),
+                            .size(44.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             Icons.Rounded.Close,
                             contentDescription = "Close",
                             tint = c.cream,
-                            modifier = Modifier.size(27.dp)
+                            modifier = Modifier.size(26.dp)
                         )
                     }
                 }
@@ -92,26 +104,26 @@ fun InfoScreen(
                     "CREDITS",
                     color = c.accent,
                     fontSize = 12.sp,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    fontWeight = FontWeight.Bold,
                     letterSpacing = 0.2.sp,
-                    modifier = Modifier.align(Alignment.Center)
+                    maxLines = 1
                 )
             }
 
-            Spacer(Modifier.height(24.dp))
+            // balances the block vertically — one developer, two flex spacers
+            Spacer(Modifier.weight(1f))
 
-            // ---------------------------------------------------------- app identity card
+            // ---------------------------------------------------------- identity row
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
+                    .height(96.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     Modifier
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(c.surfaceVariant)
+                        .size(96.dp)
+                        .background(c.surfaceVariant, RoundedCornerShape(12.dp))
                 ) {
                     TileWord(
                         text = "K",
@@ -120,18 +132,18 @@ fun InfoScreen(
                     )
                 }
                 Spacer(Modifier.width(14.dp))
-                Column {
+                Column(Modifier.fillMaxHeight()) {
                     Text(
                         "Kaizenly",
                         color = c.cream,
-                        fontSize = 22.sp,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        fontSize = 25.sp,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        stringResource(R.string.app_tagline),
-                        color = c.creamVariant,
+                        tagline,
+                        color = c.muted,
                         fontSize = 13.sp,
                         maxLines = 2
                     )
@@ -140,160 +152,123 @@ fun InfoScreen(
 
             Spacer(Modifier.height(6.dp))
 
-            // ---------------------------------------------------------- social cards row
-            // Matches Blockit's fBlocks / mBlocks: 2x2 grid + Play Store card.
-            val instagramLabel = stringResource(R.string.info_instagram)
-            val instagramUrl = stringResource(R.string.info_instagram_url)
-            val xLabel = stringResource(R.string.info_x)
-            val xUrl = stringResource(R.string.info_x_url)
-            val githubLabel = stringResource(R.string.info_github)
-            val githubUrl = stringResource(R.string.info_github_url)
-            val playStoreLabel = stringResource(R.string.info_play_store)
-            val playStoreUrl = stringResource(R.string.info_play_store_url)
-
-            Column(
-                Modifier.fillMaxWidth()
-            ) {
-                // Top row: Instagram + X
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
+            // ---------------------------------------------------------- link cards
+            // Blockit's grid: outer corners 24 dp, inner corners 12 dp, 6 dp gaps.
+            Column(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().height(120.dp)) {
                     InfoCard(
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                         label = instagramLabel,
-                        onLink = { openUrl(context, instagramUrl) },
-                        corner = InfoCardCorner.TopLeft
+                        corner = InfoCardCorner.TopLeft,
+                        onOpen = { openUrl(context, instagramUrl) }
                     )
+                    Spacer(Modifier.width(6.dp))
                     InfoCard(
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                         label = xLabel,
-                        onLink = { openUrl(context, xUrl) },
-                        corner = InfoCardCorner.TopRight
+                        corner = InfoCardCorner.TopRight,
+                        onOpen = { openUrl(context, xUrl) }
                     )
                 }
                 Spacer(Modifier.height(6.dp))
-                // Bottom row: GitHub (full width)
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
+                Row(Modifier.fillMaxWidth().height(120.dp)) {
                     InfoCard(
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                         label = githubLabel,
-                        onLink = { openUrl(context, githubUrl) },
-                        corner = InfoCardCorner.BottomFull
+                        corner = InfoCardCorner.BottomLeft,
+                        onOpen = { openUrl(context, githubUrl) }
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    InfoCard(
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        label = websiteLabel,
+                        corner = InfoCardCorner.BottomRight,
+                        onOpen = { openUrl(context, websiteUrl) }
                     )
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
-
-            // Play Store card (accent-filled, full width below)
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center
-            ) {
-                InfoCard(
-                    modifier = Modifier.width(200.dp),
-                    label = playStoreLabel,
-                    onLink = { openUrl(context, playStoreUrl) },
-                    corner = InfoCardCorner.PlayStore,
-                    isPlayStore = true
-                )
-            }
-
             Spacer(Modifier.height(16.dp))
 
-            // ---------------------------------------------------------- divider row
+            // ---------------------------------------------------------- divider
+            // Blockit's AboutDividerTile: 6 dp squares, 9 of them, centred.
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                repeat(8) {
+                repeat(9) {
                     Box(
                         Modifier
                             .size(6.dp)
-                            .background(c.outline.copy(alpha = 0.6f))
+                            .background(c.outline.copy(alpha = 0.55f))
                     )
-                    if (it < 7) Spacer(Modifier.width(5.dp))
+                    if (it < 8) Spacer(Modifier.width(5.dp))
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
+            // keeps "kaizenly <version>" at the very bottom, like Blockit
+            Spacer(Modifier.weight(1f))
 
             // ---------------------------------------------------------- version
             Box(
-                Modifier.fillMaxWidth(),
+                Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = "kaizenly ${BuildConfig.VERSION_NAME}",
-                    color = c.creamVariant,
+                    color = c.muted,
                     fontSize = 12.sp,
+                    maxLines = 1
                 )
             }
         }
     }
 }
 
-/** Corner style for social info cards. */
+/** Corner style for a link card, from Blockit's `ShapeAppearance.Corner.*` styles. */
 private enum class InfoCardCorner {
-    TopLeft, TopRight, BottomFull, PlayStore
+    TopLeft, TopRight, BottomLeft, BottomRight
 }
 
 /**
- * A single social-media/info card matching Blockit's HapticCard style.
- * SurfaceVariant background with rounded corners; PlayStore variant uses
- * colorPrimaryContainer with an icon.
+ * A single link card in Blockit's HapticCard style: surfaceVariant fill, the
+ * outer corner at `large_corner` (24 dp) and the inner corners at
+ * `small_corner` (12 dp), with the label centred in Google-Sans-Bold.
  */
 @Composable
 private fun InfoCard(
-    modifier: Modifier = Modifier,
-    label: String,
-    onLink: (() -> Unit)?,
     corner: InfoCardCorner,
-    isPlayStore: Boolean = false,
+    label: String,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val c = LocalKaizenColors.current
 
-    val radius = when (corner) {
-        InfoCardCorner.TopLeft -> RoundedCornerShape(12.dp, 0.dp, 0.dp, 12.dp)
-        InfoCardCorner.TopRight -> RoundedCornerShape(0.dp, 12.dp, 12.dp, 0.dp)
-        InfoCardCorner.BottomFull -> RoundedCornerShape(12.dp)
-        InfoCardCorner.PlayStore -> RoundedCornerShape(28.dp)
+    val large = 24.dp
+    val small = 12.dp
+    val shape = when (corner) {
+        InfoCardCorner.TopLeft -> RoundedCornerShape(large, small, small, small)
+        InfoCardCorner.TopRight -> RoundedCornerShape(small, large, small, small)
+        InfoCardCorner.BottomLeft -> RoundedCornerShape(small, small, small, large)
+        InfoCardCorner.BottomRight -> RoundedCornerShape(small, small, large, small)
     }
 
-    val bgColor = if (isPlayStore) c.accent else c.surfaceVariant
-
-    Row(
-        modifier
-            .background(bgColor)
-            .clip(radius)
-            .clickable { onLink?.invoke() },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
-    ) {
-        if (isPlayStore) {
-            Icon(
-                painter = painterResource(R.drawable.ic_play),
-                contentDescription = null,
-                tint = c.cream,
-                modifier = Modifier.size(24.dp)
-            )
-        } else {
+    PressScale(onClick = onOpen) { m ->
+        Box(
+            modifier
+                .then(m)
+                .background(c.surfaceVariant, shape),
+            contentAlignment = Alignment.Center
+        ) {
             Text(
                 text = label,
                 color = c.cream,
-                fontSize = 13.sp,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1
-            )
-        }
-        if (onLink != null && !isPlayStore) {
-            Spacer(Modifier.width(8.dp))
-            Icon(
-                Icons.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = c.creamVariant.copy(alpha = 0.5f),
-                modifier = Modifier.size(18.dp)
             )
         }
     }
