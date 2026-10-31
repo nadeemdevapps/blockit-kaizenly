@@ -414,7 +414,7 @@ fun SettingsScreen(
 
             // ---------------------------------------------------------- footer
             Box(Modifier.fillMaxWidth()) {
-                Row(Modifier.height(96.dp)) {
+                Row(Modifier.height(170.dp)) {
                     SettingsFooterCard(
                         title = if (premium) "You are a Premium User" else "Go Premium",
                         desc = if (premium) {
@@ -604,7 +604,8 @@ private fun SettingsFooterCard(
                         color = c.cream,
                         fontSize = descSize,
                         lineHeight = descLine,
-                        modifier = Modifier.padding(end = 24.dp)
+                        modifier = Modifier.padding(end = 12.dp),
+                        maxLines = 2
                     )
                 }
             }
