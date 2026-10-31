@@ -234,3 +234,59 @@ Everything in sections 1–8 is implemented 1:1 in behaviour.
 | +15 hold | 3000 ms press, 12 ticks, adds 15 min, cap `extendedMinutes < 60` | same |
 | +15 short tap (<160 ms) | orange `HOLD` label, scale 0.4 -> 1 overshoot 3.0f, revert ~1.5 s | same |
 
+
+---
+
+## 13. Release signing setup (completed 2026-10-31)
+
+The app ships as **one updatable package** (``com.kaizenly.app``) because every release
+— local or CI — is signed with the SAME keystore. Anything signed by a different key
+installs as a separate app, so this rule is never broken.
+
+### Where the key lives (LOCAL ONLY — never committed)
+
+| Item | Value |
+|---|---|
+| Keystore file | ``E:\NAdeem projects\KaizenlyReleaseKey\kaizenly-release.jks`` |
+| Backup notes | ``E:\NAdeem projects\KaizenlyReleaseKey\KEYSTORE-BACKUP.txt`` (passwords + metadata) |
+| Gradle wiring | ``kaizenly/app/build.gradle.kts`` reads ``kaizenly/keystore.properties`` |
+| keystore.properties | **gitignored** (.gitignore line 20) — passwords never leave the machine |
+| Key alias | ``kaizenly-release`` |
+| Key spec | RSA 4096-bit, SHA384withRSA, self-signed, valid 10,000 days (until 2053) |
+| Owner | ``CN=Kaizenly, OU=Mobile, O=Nadeem Dev Apps, L=Karachi, ST=Sindh, C=PK`` |
+| Passwords | store and key passwords are identical (PKCS12/.jks format requirement) |
+
+> **The keystore lives OUTSIDE the git repo on purpose.** Losing it means no user
+> can ever update the app again. Keep the whole ``KaizenlyReleaseKey`` folder backed
+> up in two places (cloud + offline).
+
+### Building a release locally
+
+```powershell
+cd 'E:\NAdeem projects\blockit\kaizenly'
+.\gradlew.bat :app:assembleRelease          # or: .\build-release.ps1
+# output: app\build\outputs\apk\release\app-release.apk (already signed)
+```
+
+``build-release.ps1`` builds, prints the signing fingerprint and opens the output folder.
+
+### GitHub Actions secrets (DONE — set on ``nadeemdevapps/blockit-kaizenly``)
+
+| Secret | Contents |
+|---|---|
+| ``SIGNING_KEYSTORE`` | base64 of ``kaizenly-release.jks`` |
+| ``SIGNING_KEY_ALIAS`` | ``kaizenly-release`` |
+| ``SIGNING_STORE_PASSWORD`` | store password |
+| ``SIGNING_KEY_PASSWORD`` | key password (same value as store password) |
+
+A future release workflow decodes ``SIGNING_KEYSTORE`` into a file, sets
+``SIGNING_STORE_FILE`` / ``SIGNING_STORE_PASSWORD`` / ``SIGNING_KEY_ALIAS`` /
+``SIGNING_KEY_PASSWORD`` as env vars and runs ``:app:assembleRelease`` — the
+ Gradle config prefers env vars, so the produced APK carries the same package
++ key and installs as an update, never as a separate app.
+
+### Versioning
+
+``versionCode`` (integer, must increase) and ``versionName`` live in
+``app/build.gradle.kts`` -> ``defaultConfig``. Bump both before every release
+(local or CI); ``build-release.ps1`` accepts ``-Version 1.1.0`` and bumps them.

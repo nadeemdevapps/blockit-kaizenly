@@ -14,7 +14,13 @@ captures/
 analysis/
 *.xapk
 *.apk
-!kaizenly/app/release/*.apk
+kaizenly/app/release/
+
+# Release signing — NEVER COMMIT (keep offline backup, see KaizenlyReleaseKey/)
+kaizenly/keystore.properties
+kaizenly/release-keys/
+*.jks
+*.keystore
 
 # OS noise
 Thumbs.db

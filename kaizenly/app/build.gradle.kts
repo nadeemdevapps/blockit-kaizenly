@@ -1,9 +1,20 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
 }
+
+// Release signing: local `keystore.properties` (gitignored, never committed).
+// GitHub Actions supplies the same key through SIGNING_* env vars — see SPEC.md.
+val keystoreProperties = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+fun signingProp(key: String): String? =
+    providers.environmentVariable(key).orNull ?: keystoreProperties.getProperty(key)
 
 android {
     namespace = "com.kaizenly.app"
@@ -18,12 +29,33 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        create("release") {
+            val storeFilePath = signingProp("SIGNING_STORE_FILE")
+                ?: signingProp("storeFile")
+            if (storeFilePath.isNullOrBlank()) {
+                throw GradleException(
+                    "Release signing not configured: keystore.properties (or SIGNING_STORE_FILE) missing. " +
+                        "See SPEC.md → Release signing."
+                )
+            }
+            storeFile = file(storeFilePath)
+            storePassword = signingProp("SIGNING_STORE_PASSWORD")
+                ?: signingProp("storePassword")
+            keyAlias = signingProp("SIGNING_KEY_ALIAS")
+                ?: signingProp("keyAlias")
+            keyPassword = signingProp("SIGNING_KEY_PASSWORD")
+                ?: signingProp("keyPassword")
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ""
             isMinifyEnabled = false
         }
         release {
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
