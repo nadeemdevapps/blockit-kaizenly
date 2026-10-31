@@ -129,7 +129,7 @@ fun InfoScreen(
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        "Thoda behtar, har din.",
+                        "Better every day.",
                         color = c.creamVariant,
                         fontSize = 13.sp,
                         maxLines = 2
@@ -201,7 +201,8 @@ private fun CreditRow(
             .background(c.surfaceVariant)
             .clip(RoundedCornerShape(12.dp))
             .clickable { onLink?.invoke() },
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(
             text = label,
