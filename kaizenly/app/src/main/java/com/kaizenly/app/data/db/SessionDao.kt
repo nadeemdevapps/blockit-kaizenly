@@ -53,6 +53,14 @@ interface AppUsageDao {
 
     @Query("SELECT packageName, SUM(seconds) AS seconds FROM app_usage WHERE day = :day GROUP BY packageName ORDER BY seconds DESC")
     suspend fun forDay(day: String): List<AppUsageRow>
+
+    /** All rows, for backup export. */
+    @Query("SELECT * FROM app_usage")
+    suspend fun allUsage(): List<AppUsageEntity>
+
+    /** Wipe before a backup import so the restore is exact. */
+    @Query("DELETE FROM app_usage")
+    suspend fun clear()
 }
 
 data class AppUsageRow(val packageName: String, val seconds: Long)
