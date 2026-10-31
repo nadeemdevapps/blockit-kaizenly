@@ -443,7 +443,7 @@ fun SettingsScreen(
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(32.dp)) // bottom padding for nav bar + breathing room
         }
 
         // ---------------------------------------------------------- DND rationale sheet
