@@ -1,7 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Kaizenly</string>
-    <string name="app_tagline">Thoda behtar, har din.</string>
+    <string name="app_tagline">Better every day.</string>
+
+    <string name="info_instagram">Instagram</string>
+    <string name="info_x">X</string>
+    <string name="info_github">GitHub</string>
+    <string name="info_play_store">Play Store</string>
+
+    <string name="info_instagram_url">https://www.instagram.com/arain.offi</string>
+    <string name="info_x_url">https://x.com/nadeemdevapps</string>
+    <string name="info_github_url">https://github.com/nadeemdevapps</string>
+    <string name="info_play_store_url">market://details?id=com.kaizenly.app</string>
 
     <string name="accessibility_service_label">Kaizenly Guardian</string>
     <string name="accessibility_service_description">Kaizenly uses accessibility to keep the apps you blocked from opening during a focus session. It reads the package name of the app in the foreground, and when that app is not in your allowed list it brings the Kaizenly session screen back to the front. It also closes the notification shade and recent-apps screen during a session. Kaizenly does not read what you type, does not collect personal data, and never sends accessibility data off your device.</string>
