@@ -25,7 +25,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowRight
@@ -197,6 +199,7 @@ fun SettingsScreen(
             Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp)
         ) {
             // ---------------------------------------------------------- header
@@ -235,10 +238,13 @@ fun SettingsScreen(
             }
 
             // ---------------------------------------------------------- theme box
+            // Fixed height, not weight(1f): the Column is scrollable now, so a
+            // weight would collapse to zero. 225 dp matches Blockit's measured
+            // theme box (225.3 dp), i.e. the pre-backup look on this device.
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .weight(1f)
+                    .height(231.dp) // 6 dp top spacer + 225 dp card
                     .padding(top = 6.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(c.surfaceVariant)
