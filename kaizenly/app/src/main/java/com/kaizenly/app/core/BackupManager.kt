@@ -156,27 +156,10 @@ object BackupManager {
      */
     suspend fun import(context: Context, json: String): ImportResult =
         withContext(Dispatchers.IO) {
-            val root = try {
-                JSONObject(json)
-            } catch (_: Exception) {
-                throw InvalidBackup("This file is not a kaizenly backup.")
-            }
-
-            if (root.optString("format") != FORMAT) {
-                throw InvalidBackup("This file is not a kaizenly backup.")
-            }
-            val version = root.optInt("version", 0)
-            if (version < 1 || version > VERSION) {
-                throw InvalidBackup("This backup was made by a newer version of kaizenly.")
-            }
-
             // ---------------------------------------------- parse before writing
             // Nothing is mutated until the whole file is understood, so a bad
             // file can never leave the app half-restored.
-            val sessions = parseSessions(root.optJSONArray("sessions"))
-            val usage = parseUsage(root.optJSONArray("appUsage"))
-            val p = root.optJSONObject("prefs")
-                ?: throw InvalidBackup("The backup is missing its settings block.")
+            val parsed = parse(json)
 
             val prefs = Prefs.get(context)
             val db = KaizenDatabase.get(context)
@@ -184,8 +167,10 @@ object BackupManager {
             // ---------------------------------------------- write the database
             db.sessionDao().clear()
             db.appUsageDao().clear()
-            for (row in sessions) db.sessionDao().insert(row)
-            if (usage.isNotEmpty()) db.appUsageDao().insertAll(usage)
+            for (row in parsed.sessions) db.sessionDao().insert(row)
+            if (parsed.usage.isNotEmpty()) db.appUsageDao().insertAll(parsed.usage)
+
+            val p = parsed.prefs
 
             // ---------------------------------------------- write preferences
             prefs.displayName = p.optString("displayName", prefs.displayName)
@@ -251,12 +236,50 @@ object BackupManager {
             // ---------------------------------------------- repair the streak
             runRepair(prefs, db)
             ImportResult(
-                sessions = sessions.size,
-                appUsage = usage.size,
+                sessions = parsed.sessions.size,
+                appUsage = parsed.usage.size,
                 bags = (0 until Prefs.MAX_BAGS).count { prefs.whitelist(it).isNotEmpty() },
                 routines = (0 until Prefs.MAX_BAGS).count { prefs.routineEnabled(it) },
             )
         }
+
+    /**
+     * Validate and decode a backup file without touching any app state.
+     *
+     * Pure (no Context), so unit tests can drive every rejection path. Throws
+     * [InvalidBackup] with a user-safe message for anything unreadable.
+     */
+    internal fun parse(json: String): ParsedBackup {
+        val root = try {
+            JSONObject(json)
+        } catch (_: Exception) {
+            throw InvalidBackup("This file is not a kaizenly backup.")
+        }
+
+        if (root.optString("format") != FORMAT) {
+            throw InvalidBackup("This file is not a kaizenly backup.")
+        }
+        val version = root.optInt("version", 0)
+        if (version < 1 || version > VERSION) {
+            throw InvalidBackup("This backup was made by a newer version of kaizenly.")
+        }
+
+        val prefsBlock = root.optJSONObject("prefs")
+            ?: throw InvalidBackup("The backup is missing its settings block.")
+
+        return ParsedBackup(
+            sessions = parseSessions(root.optJSONArray("sessions")),
+            usage = parseUsage(root.optJSONArray("appUsage")),
+            prefs = prefsBlock,
+        )
+    }
+
+    /** A fully validated backup, ready to write. */
+    internal data class ParsedBackup(
+        val sessions: List<SessionEntity>,
+        val usage: List<AppUsageEntity>,
+        val prefs: JSONObject,
+    )
 
     /**
      * Same reserve-repair pass the Tower screen and home resume run, so a
