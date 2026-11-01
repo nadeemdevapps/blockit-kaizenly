@@ -24,6 +24,8 @@ Read-only analysis. No source code changes. Evidence from decompiled target (`an
 | 8 | Tower back-arrow rotation | n2 tower container | MISSING |
 | 9 | Bottom-nav icon morphs | o9.b.setMenuItemSelectedAnim | PARTIAL |
 | 10 | Routine timer tile assembly | TileDisplay/TileWord | MATCHED |
+| 11 | Toolbar chute pill glow pulse | HomeActivity toolbarChutePill | MISSING |
+| 12 | Profile chip enter | z8.e3.g | PARTIAL/MISSING |
 
 ## Detailed findings
 
@@ -120,7 +122,16 @@ Read-only analysis. No source code changes. Evidence from decompiled target (`an
 - ConsentCheck — no consent UI in Kaizenly.
 - BagTiles fill animations — not yet assessed in detail (Kaizenly BagsScreen uses different tile model).
 
+### 11. User-observed: toolbar chute pill glow pulse
+- **Target evidence:** `HomeActivity` (when `i3==0` / session just completed): `toolbarChutePill` card background animates from `colorSurfaceBright` to `blend(colorSurfaceBright, colorPrimaryContainer, 0.55)` over 3400ms, linear, with update listener `pow(0.5 - cos(value*2π)*0.5, 0.55)` (cosine pulse). On animation end, if still active, restarts after 2000ms delay (`H1` flag).
+- **Kaizenly:** No `toolbarChutePill` glow/pulse found (`glow` grep = 0).
+- **Status:** MISSING.
+- **User observation:** Correct — the parachute capsule glows (pulses) repeatedly.
+
+### 12. Profile chip enter (account capsule)
+- **Target evidence:** `z8.e3.g`: view alpha 0→1, translationY 16dp→0, scale 0.9→1.0, startDelay per item (120ms/235ms), duration 360ms, `OvershootInterpolator(1.7)`.
+- **Kaizenly:** `ProfileSheet` uses Compose; no equivalent overshoot scale-in found (grep `Overshoot` only in PressScale).
+- **Status:** PARTIAL/MISSING (needs check if ProfileSheet has entrance animation).
+
 ## Next loops
-- Revisit BagTiles animations if bags parity needs tightening.
-- Decide on custom toast + nav AVD morphs (user decision).
 
