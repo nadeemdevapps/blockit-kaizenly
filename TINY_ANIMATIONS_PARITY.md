@@ -26,6 +26,7 @@ Read-only analysis. No source code changes. Evidence from decompiled target (`an
 | 10 | Routine timer tile assembly | TileDisplay/TileWord | MATCHED |
 | 11 | Toolbar chute pill glow pulse | HomeActivity toolbarChutePill | MISSING |
 | 12 | Profile chip enter | z8.e3.g | PARTIAL/MISSING |
+| 13 | Onboarding transition set | BoardingActivity | MISSING (most) |
 
 ## Detailed findings
 
@@ -132,6 +133,23 @@ Read-only analysis. No source code changes. Evidence from decompiled target (`an
 - **Target evidence:** `z8.e3.g`: view alpha 0→1, translationY 16dp→0, scale 0.9→1.0, startDelay per item (120ms/235ms), duration 360ms, `OvershootInterpolator(1.7)`.
 - **Kaizenly:** `ProfileSheet` uses Compose; no equivalent overshoot scale-in found (grep `Overshoot` only in PressScale).
 - **Status:** PARTIAL/MISSING (needs check if ProfileSheet has entrance animation).
+
+### 13. BoardingActivity (onboarding) animation set (verified)
+Raw `.animate()` calls from `it.mirko.activities.BoardingActivity`:
+- Page swap: outgoing `translationX(-i)` 300ms; incoming `translationX(+i)` 300ms, interpolator pathInterpolator, end action.
+- Permission icon/card reveal: `alpha 1, scaleX 1, scaleY 1` 300ms, `a.f168b`.
+- Permission card exit: `translationX(J0 - width*0.75), alpha 0` 430ms, `a.f169c`.
+- Text/icon row exit: `translationY(i8*f), alpha 0` 120ms, `a.f169c`; re-enter `translationY 0, alpha 1` after 90ms delay, 260ms, `a.f168b`.
+- Header exit: `translationY(-70dp), alpha 0` 320ms, pathInterpolator.
+- List item exit: `translationX(-f), alpha 0` 150ms, pathInterpolator; re-enter `translationX 0, alpha 1` after max(0,360) delay, 300ms, `a.f168b`.
+- Secondary row exit: `translationY(18dp), alpha 0` 130/150ms; re-enter after delay+60ms, 300ms.
+- SlideToStart handle: `translationX 0` 420ms, `a.f167a`.
+- Title card exit: `translationX(-i), alpha 0` 130ms; re-enter 260ms.
+- Final fade-out: children `alpha 0` 200ms; overlay `alpha 1` 380ms after 180ms; done card `alpha 1` after 260ms, 320ms.
+- Status toast/row: `translationY(-f), alpha 0` 140ms; re-enter `translationY 0, alpha 1` 280ms.
+- **Kaizenly:** `OnboardingScreen` has button color tween 200ms, dragY 140/200/240ms, AdvanceLever; none of the above enter/exit choreography.
+- **Status:** MISSING (most onboarding transitions).
+- **Notes:** Kaizenly onboarding is simpler; porting all choreography is large.
 
 ## Next loops
 
