@@ -22,6 +22,8 @@ Read-only analysis. No source code changes. Evidence from decompiled target (`an
 | 6 | Sound box nudge | HomeActivity sound switch | MATCHED |
 | 7 | Disabled tile shrink | HomeActivity tile disable | MISSING/unclear |
 | 8 | Tower back-arrow rotation | n2 tower container | MISSING |
+| 9 | Bottom-nav icon morphs | o9.b.setMenuItemSelectedAnim | PARTIAL |
+| 10 | Routine timer tile assembly | TileDisplay/TileWord | MATCHED |
 
 ## Detailed findings
 
@@ -100,7 +102,18 @@ Read-only analysis. No source code changes. Evidence from decompiled target (`an
 - SwipePager — replaced by Compose `HorizontalPager` (BlockScreen sound selection).
 - PressScale — ported (`Controls.kt`, downScale 0.955, 90ms down / 240ms overshoot).
 
-## Assessed (no Kaizenly equivalent / not needed)
+### 9. User-observed: bottom-nav tab switch icon morphs
+- **Target evidence:** `o9.b.setMenuItemSelectedAnim` — selector pill alpha 340ms; `nav_bag`→`avd_bag_handle`, `nav_stats`→`avd_stats_bars`, `nav_control`→`avd_control_tiles`, `nav_session`→`ObjectAnimator` rotation 0/-22/16/-9/4/0 over 640ms.
+- **Kaizenly:** `HomeShell.BottomNav` animates pill alpha (220ms) + glyph scale (0.9→1.0, 220ms); icons are static `NavGlyph`s (no AVD morphs / session rotation).
+- **Status:** PARTIAL (pill + scale present; AVD morphs + session rotation MISSING).
+- **User observation:** Correct — the bag icon morphs on tab select.
+
+### 10. User-observed: routine tab upper timer assembling from scattered tiles
+- **Target evidence:** `TileDisplay` / `TileWord` appear 0..1 over 250ms; each cell pops scale 0→1 over 150ms after a 0..100ms hash delay (`TileDisplay.d(x,y)`).
+- **Kaizenly:** `PixelText.kt` `TileWord` implements appear 250ms, 150ms pop, 0..100ms `cellDelay` — matched.
+- **Status:** MATCHED.
+- **User observation:** Correct.
+
 - FallingSquaresView, TileNumberView, TearDashesView — unused in target code (definitions only).
 - FlashViewBlue/Yellow — only EasterEgg activity; not main flow.
 - Password show/hide AVD (`avd_show_password`/`avd_hide_password`) — Kaizenly has no password fields.
