@@ -21,6 +21,7 @@ Read-only analysis. No source code changes. Evidence from decompiled target (`an
 | 5 | Parachute count flip | HomeActivity parachute update | MISSING (no rotationX flip) |
 | 6 | Sound box nudge | HomeActivity sound switch | MATCHED |
 | 7 | Disabled tile shrink | HomeActivity tile disable | MISSING/unclear |
+| 8 | Tower back-arrow rotation | n2 tower container | MISSING |
 
 ## Detailed findings
 
@@ -82,6 +83,12 @@ Read-only analysis. No source code changes. Evidence from decompiled target (`an
 - **Target evidence:** `HomeActivity`: when a child view is not visible (`visibility != GONE`? condition `!= 8`), `child.animate().alpha(0).scaleX(0.7).scaleY(0.7).setDuration(100).setInterpolator(a9.a.f169c)`.
 - **Kaizenly:** No equivalent 0.7 scale + alpha fade found (only pressScale 0.94).
 - **Status:** MISSING/unclear (needs context on when tiles get disabled).
+
+### 8. Tower back-arrow rotation
+- **Target evidence:** `it.mirko.widget.n2` (Tower container): when scroll threshold crosses 24dp, `findViewById(R.id.towerBack).animate().rotation(z10?0:90).setDuration(260).setInterpolator(a9.a.f167a)`.
+- **Kaizenly:** `TowerScreen` has a back button but no rotation animation found (`rotation(` grep = 0).
+- **Status:** MISSING (minor).
+
 
 - SoundBars — matched in `BlockScreen.kt` (4 cols, 4 dp squares, 2 dp gaps, sine heights).
 - SledSwitch — ported in `Controls.kt` (260ms tween, FastOutSlowInEasing).
