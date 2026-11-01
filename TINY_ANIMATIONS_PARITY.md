@@ -1,0 +1,89 @@
+# Tiny Animations Parity — Kaizenly vs Blockit 2.2.7
+
+Read-only analysis. No source code changes. Evidence from decompiled target (`analysis/jadx`, `analysis/apktool2`) compared against Kaizenly (`kaizenly/`).
+
+## Scope
+- Only **tiny/small** animations: toasts, pop-ups, icons, sliders, nav bars, buttons, press feedback, haptics, micro-motions.
+- Major/large animations are already reverse-engineered and out of scope here.
+
+## Method
+- For each candidate: locate target evidence (file + method/resource), record exact values, then check Kaizenly equivalent.
+- Update this file after every analysed item (small loops).
+- Status legend: `MATCHED`, `PARTIAL`, `MISSING`, `N/A` (not applicable to Kaizenly).
+
+## Summary table
+| # | Item | Target evidence | Kaizenly status |
+|---|------|-----------------|-----------------|
+| 1 | Custom toast (MaterialCardView) | HomeActivity.i2 | MISSING (uses system Toast) |
+| 2 | Nav bar icon AVD morphs + session icon rotation | o9.b.setMenuItemSelectedAnim | MISSING (static glyphs) |
+| 3 | Press haptics timing | HapticCard/Button/FAB | PARTIAL (KaizenHaptics values differ) |
+| 4 | Splash logo (BlockLogoSplash) | StartActivity.onResume | MISSING (no splash screen) |
+
+## Detailed findings
+
+### 1. Custom toast (MaterialCardView)
+- **Target evidence:** `it.mirko.activities.HomeActivity.i2(String, boolean)` (line ~5067).
+  - Container: `MaterialCardView`, radius `19dp * density`, cardElevation `6dp*density` (or 0 if error/red variant `z6`).
+  - Colors: bg `colorOnSurface` (normal) / `-855828` (error), text `colorSurface` / `-15066598`.
+  - Text: 13sp, padding 12dp x / 6dp y.
+  - Layout: `FrameLayout.LayoutParams(-2,-2, Gravity.BOTTOM_CENTER)`, bottomMargin `24dp*density + V`.
+  - Enter: alpha 0→1 + translationY `12dp*density`→0, 240ms, interpolator `a9.a.f168b`.
+  - Auto-dismiss: 2600ms delayed runnable.
+  - Exit: alpha→0 + translationY `10dp*density`, 220ms, interpolator `a9.a.f169c`, then remove view.
+  - Duplicate message handling: if same text shown again, cancel anim, reset alpha/translation, reset 2600ms timer.
+- **Kaizenly:** Uses `android.widget.Toast.makeText(...).show()` in `ProfileSheet`, `RoutinesScreen`, `SettingsScreen`. No custom animated toast.
+- **Status:** MISSING.
+- **Notes:** Porting would require a composable overlay toast with the above timings. Not blocking core function.
+
+### 2. Navigation bar icon AVD morphs + session icon rotation
+- **Target evidence:** `o9.b.setMenuItemSelectedAnim(boolean)` (nav item).
+  - Selector pill alpha: ValueAnimator 0→1 over 340ms, interpolator `a9.a.f167a`.
+  - Icon tint: `colorOnSecondaryContainer` (selected) vs `colorSecondaryContainer` (unselected).
+  - `nav_bag`: switches to `R.drawable.avd_bag_handle` (animated-vector: pocketLeft/right + body) and `start()`.
+  - `nav_stats`: `avd_stats_bars` (barLeft/right/mid) + maskStats alpha cleared.
+  - `nav_control`: `avd_control_tiles` (8 targets: tiles + p*).
+  - `nav_session`: `ObjectAnimator` rotation 0→-22→16→-9→4→0, 640ms, interpolator `a9.a.f167a`.
+  - Badge scale starts at 0 (scaleX/Y 0).
+  - Haptic: `Vibrator` available in AltNavigationBar (item-level not shown here).
+- **Kaizenly:** `HomeShell.BottomNav` uses `animateFloatAsState` pill alpha (tween 220) and glyph scale (0.9→1.0, tween 220). Icons are static `NavGlyph` composables; no AVD morphs or session rotation.
+- **Status:** PARTIAL (pill alpha + glyph scale present; AVD morphs and 640ms session rotation MISSING).
+- **Notes:** Kaizenly durations differ (220ms vs 340ms). Consider aligning pill alpha to 340ms + `a9.a.f167a` if visual parity desired.
+
+### 3. Press haptics timing
+- **Target evidence:**
+  - `it.mirko.widget.HapticCard`: touch-down 1ms amplitude -1; click 10ms amplitude -1 (if haptics enabled via `d8.h.w()`).
+  - `HapticButton`: touch-down 3ms.
+  - `HapticFAB`: touch-down 20ms.
+  - `SledSwitch.c(boolean)`: waveform on/off (10ms@110 + 22ms@255 vs 30ms@90).
+- **Kaizenly:** `KaizenHaptics`: tap 10ms@90, press 8ms@default, tick 6ms@60, knobStep 5ms@default, knobWall 16ms@default; `PressScale` calls `haptics.tap()` (10ms@90).
+- **Status:** PARTIAL (values close but not identical; amplitude defaults differ).
+- **Notes:** Exact parity not required for function; haptic feel differs slightly.
+
+### 4. Splash logo (BlockLogoSplash)
+- **Target evidence:** `StartActivity.onResume()` (onboarding_done path): resets logo alpha/scale to 1, then `postDelayed(..., 60ms)` and `animate().alpha(0).scaleX(0).scaleY(0).setStartDelay(2300ms).setDuration(300ms).setInterpolator(a9.a.f169c)`.
+- **Kaizenly:** No splash screen; `MainActivity` goes straight to `KaizenlyRoot`.
+- **Status:** MISSING (not implemented at all).
+- **Notes:** Optional; app currently skips splash. If desired, implement a 2.3s hold + 300ms shrink/fade.
+
+## Assessed (matched / already ported)
+- SoundBars — matched in `BlockScreen.kt` (4 cols, 4 dp squares, 2 dp gaps, sine heights).
+- SledSwitch — ported in `Controls.kt` (260ms tween, FastOutSlowInEasing).
+- DayFaders / Tower scrubber — ported (`TowerScrollScrubber`, `RoutineDayFaders`).
+- AdvanceLever — ported in `OnboardingScreen.kt`.
+- RombiKnob — ported (`RoutineWidgets.kt`).
+- ThemeSelector — ported (`Controls.kt` / Settings).
+- TimelineBar — ported (`RoutineWidgets.kt`).
+- SwipePager — replaced by Compose `HorizontalPager` (BlockScreen sound selection).
+- PressScale — ported (`Controls.kt`, downScale 0.955, 90ms down / 240ms overshoot).
+
+## Assessed (no Kaizenly equivalent / not needed)
+- FallingSquaresView, TileNumberView, TearDashesView — unused in target code (definitions only).
+- FlashViewBlue/Yellow — only EasterEgg activity; not main flow.
+- Password show/hide AVD (`avd_show_password`/`avd_hide_password`) — Kaizenly has no password fields.
+- ConsentCheck — no consent UI in Kaizenly.
+- BagTiles fill animations — not yet assessed in detail (Kaizenly BagsScreen uses different tile model).
+
+## Next loops
+- Revisit BagTiles animations if bags parity needs tightening.
+- Decide on custom toast + nav AVD morphs (user decision).
+
