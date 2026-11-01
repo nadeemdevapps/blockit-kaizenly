@@ -18,6 +18,9 @@ Read-only analysis. No source code changes. Evidence from decompiled target (`an
 | 2 | Nav bar icon AVD morphs + session icon rotation | o9.b.setMenuItemSelectedAnim | MISSING (static glyphs) |
 | 3 | Press haptics timing | HapticCard/Button/FAB | PARTIAL (KaizenHaptics values differ) |
 | 4 | Splash logo (BlockLogoSplash) | StartActivity.onResume | MISSING (no splash screen) |
+| 5 | Parachute count flip | HomeActivity parachute update | MISSING (no rotationX flip) |
+| 6 | Sound box nudge | HomeActivity sound switch | MATCHED |
+| 7 | Disabled tile shrink | HomeActivity tile disable | MISSING/unclear |
 
 ## Detailed findings
 
@@ -65,7 +68,21 @@ Read-only analysis. No source code changes. Evidence from decompiled target (`an
 - **Status:** MISSING (not implemented at all).
 - **Notes:** Optional; app currently skips splash. If desired, implement a 2.3s hold + 300ms shrink/fade.
 
-## Assessed (matched / already ported)
+### 5. Parachute count flip
+- **Target evidence:** `HomeActivity` parachutes update: `TextView` cameraDistance `density*8000`, `animate().rotationX(-90).translationY(o0(10)).setDuration(220).setInterpolator(a9.a.f169c)` with end action; posts next update after 700ms.
+- **Kaizenly:** `BlockScreen` has `ChuteContent(count = prefs.parachutes)` but no rotationX flip found (grep `rotationX` = 0).
+- **Status:** MISSING (minor micro-animation).
+
+### 6. Sound box nudge (soundscape switch)
+- **Target evidence:** `HomeActivity`: `soundBox.animate().cancel(); setTranslationX(0); translateX(-o0(4))` for 45ms then `n9.a` (returns to +4dp over 55ms then 0 over 60ms, EaseFast) — comment in Kaizenly already documents it.
+- **Kaizenly:** `BlockScreen` documents and implements equivalent nudge (EaseFast cubic bezier).
+- **Status:** MATCHED.
+
+### 7. Disabled tile shrink
+- **Target evidence:** `HomeActivity`: when a child view is not visible (`visibility != GONE`? condition `!= 8`), `child.animate().alpha(0).scaleX(0.7).scaleY(0.7).setDuration(100).setInterpolator(a9.a.f169c)`.
+- **Kaizenly:** No equivalent 0.7 scale + alpha fade found (only pressScale 0.94).
+- **Status:** MISSING/unclear (needs context on when tiles get disabled).
+
 - SoundBars — matched in `BlockScreen.kt` (4 cols, 4 dp squares, 2 dp gaps, sine heights).
 - SledSwitch — ported in `Controls.kt` (260ms tween, FastOutSlowInEasing).
 - DayFaders / Tower scrubber — ported (`TowerScrollScrubber`, `RoutineDayFaders`).
