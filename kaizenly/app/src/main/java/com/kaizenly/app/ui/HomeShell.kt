@@ -385,12 +385,14 @@ private fun BottomNav(tab: Int, onSelect: (Int) -> Unit) {
             .padding(top = 4.dp, bottom = 12.dp),
         contentAlignment = Alignment.Center
     ) {
+        // Blockit _alt_navigation_bar.xml: items row carries 6dp start/end margin inside the
+        // 64dp / 32dp-radius nav card, so the selector pill never touches the card edge.
         Row(
             Modifier
-                .width(224.dp)
                 .height(64.dp)
                 .clip(RoundedCornerShape(32.dp))
-                .background(c.navBackground),
+                .background(c.navBackground)
+                .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             for (index in 0 until 4) {
@@ -412,9 +414,9 @@ val pill by animateFloatAsState(if (selected) 1f else 0f, tween(340, easing = Ea
                 ) {
                     Box(
                         Modifier
-                            .width(56.dp)
-                            .height(44.dp)
-                            .clip(RoundedCornerShape(22.dp))
+                            .width(48.dp)
+                            .height(40.dp)
+                            .clip(RoundedCornerShape(20.dp))
                             .background(c.selectedPill.copy(alpha = pill))
                     )
                     NavGlyph(index, tint, c.accent.copy(alpha = 0.95f), selected)

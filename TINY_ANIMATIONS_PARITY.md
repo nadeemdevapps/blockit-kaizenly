@@ -71,6 +71,7 @@ Read-only analysis. No source code changes. Evidence from decompiled target (`an
 - **Kaizenly:** `HomeShell.BottomNav` pill alpha + tint now `tween(340, EaseA)` (= `a9.a.f167a`), glyph scale 0.9→1.0 tween 220. Icons are static `NavGlyph` composables; no AVD morphs or session rotation.
 - **Status:** PARTIAL → **pill alpha MATCHED (340ms, EaseA), 2026-11-02, device-verified** (mid-fade frame captured). Still MISSING: AVD icon morphs, 640ms session rotation.
 - **Notes:** Target sets the tint instantly (`ColorStateList.valueOf`); Kaizenly animates the tint over the same 340ms on purpose so the pill fill and the text colour don't snap apart.
+- **Geometry (2026-11-02, user-reported pill overflow):** target `_alt_navigation_bar.xml` gives the item row `marginStart/End 6dp` inside the 64dp / 32dp-radius card, and `_alt_navigation_item.xml` centres a 40→64dp pill (radius 20dp) inside a 48→72dp item, i.e. the selected pill sits **10dp** in from the card edge. Kaizenly had a 56×44dp / 22dp-radius pill flush against the card edge (card 224dp = 4×56dp), so on tab 0 the pill corner visibly poked past the card's 32dp corner. Fixed: row is wrap-content + `padding(horizontal = 6.dp)` (236dp total) and the pill is 48×40dp / 20dp radius → 10dp inset, same as target. Device-measured after fix: card x186–893, pill x216–863 on both end tabs. Still open: target also animates item widths 48↔72dp (bar grows/shrinks per selection); Kaizenly keeps fixed 56dp tabs.
 
 ### 3. Press haptics timing
 - **Target evidence:**
