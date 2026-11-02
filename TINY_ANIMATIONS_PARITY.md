@@ -14,15 +14,15 @@ Read-only analysis. No source code changes. Evidence from decompiled target (`an
 ## Summary table
 | # | Item | Target evidence | Kaizenly status |
 |---|------|-----------------|-----------------|
-| 1 | Custom toast (MaterialCardView) | HomeActivity.i2 | MISSING (uses system Toast) |
-| 2 | Nav bar icon AVD morphs + session icon rotation | o9.b.setMenuItemSelectedAnim | **PARTIAL** (pill alpha + tint 340ms EaseA DONE; AVD morphs + 640ms session rotation still MISSING) |
+| 1 | Custom toast (MaterialCardView) | HomeActivity.i2 | **MATCHED** (custom Compose card; routine ON/OFF notices verified on device, lifted clear of nav) |
+| 2 | Nav bar icon AVD morphs + session icon rotation | o9.b.setMenuItemSelectedAnim | **MATCHED** (pill/tint, bag/grid/stats morphs, session rotation; device-verified) |
 | 3 | Press haptics timing | HapticCard/Button/FAB | PARTIAL (KaizenHaptics values differ) |
 | 4 | Splash logo (BlockLogoSplash) | StartActivity.onResume | MISSING (no splash screen) |
 | 5 | Parachute count flip | HomeActivity parachute update | MISSING (no rotationX flip) |
 | 6 | Sound box nudge | HomeActivity sound switch | MATCHED |
 | 7 | Disabled tile shrink (valigia pill collapse) | HomeActivity.e1 via Q() | **N/A-flow** (Kaizenly home has no valigia pill) |
 | 8 | Tower back-arrow rotation | n2 tower container | MISSING |
-| 9 | Bottom-nav icon morphs | o9.b.setMenuItemSelectedAnim | **PARTIAL** (pill alpha now 340ms EaseA per Blockit; AVD morphs + session rotation still MISSING) |
+| 9 | Bottom-nav icon morphs | o9.b.setMenuItemSelectedAnim | **MATCHED** (bag/grid/stats morphs and session rotation; device-verified) |
 | 10 | Routine timer tile assembly | TileDisplay/TileWord | MATCHED |
 | 11 | Toolbar chute pill glow pulse | HomeActivity toolbarChutePill | MISSING |
 | 12 | Profile chip enter | z8.e3.g | **MISSING** (confirmed — no ProfileSheet entrance anim) |
@@ -54,9 +54,10 @@ Read-only analysis. No source code changes. Evidence from decompiled target (`an
   - Auto-dismiss: 2600ms delayed runnable.
   - Exit: alpha→0 + translationY `10dp*density`, 220ms, interpolator `a9.a.f169c`, then remove view.
   - Duplicate message handling: if same text shown again, cancel anim, reset alpha/translation, reset 2600ms timer.
-- **Kaizenly:** Uses `android.widget.Toast.makeText(...).show()` in `ProfileSheet`, `RoutinesScreen`, `SettingsScreen`. No custom animated toast.
-- **Status:** MISSING.
-- **Notes:** Porting would require a composable overlay toast with the above timings. Not blocking core function.
+- **Kaizenly:** `ToastManager` drives a root-level Compose card; all 14 calls in `ProfileSheet`, `RoutinesScreen`, and `SettingsScreen` use it. It keeps the duplicate-message timer reset, 19dp radius, 6dp elevation, 13sp text, and 240/220ms enter/exit with the 2600ms timeout.
+- **Overlay fix (2026-11-02):** Only compose the card while a message is present; `Card` clips its background to the rounded shape. The toast stays bottom-center but is lifted above the 64dp bottom nav plus breathing room (96dp overlay inset in addition to its 24dp toast margin), so it no longer covers the nav icons.
+- **Device verification (2026-11-02):** Routine ON and OFF each trigger the custom dark `surfaceBright` card (`Routine on · 10h from 23:30` / `Routine off`) and it appears above, not over, the nav bar. Confirmed by screenshot after real vertical-drag toggle. No system cream toast is shown.
+- **Status:** **MATCHED** (all toast entry points use the custom overlay; routine ON/OFF GUI-verified).
 
 ### 2. Navigation bar icon AVD morphs + session icon rotation
 - **Target evidence:** `o9.b.setMenuItemSelectedAnim(boolean)` (nav item).
@@ -68,11 +69,11 @@ Read-only analysis. No source code changes. Evidence from decompiled target (`an
   - `nav_session`: `ObjectAnimator` rotation 0→-22→16→-9→4→0, 640ms, interpolator `a9.a.f167a`.
   - Badge scale starts at 0 (scaleX/Y 0).
   - Haptic: `Vibrator` available in AltNavigationBar (item-level not shown here).
-- **Kaizenly:** `HomeShell.BottomNav` pill alpha + tint now `tween(340, EaseA)` (= `a9.a.f167a`), glyph scale 0.9→1.0 tween 220. Icons are static `NavGlyph` composables; no AVD morphs or session rotation.
+- **Kaizenly:** `HomeShell.BottomNav` pill alpha + tint use `tween(340, EaseA)` (= `a9.a.f167a`); glyphs remain at their normal 24dp size. `BagGlyph`, `GridGlyph`, and `StatsGlyph` now reproduce the AVD motions with Canvas. Grid cells reveal at 0/90/180/270ms with their verified 140ms fillAlpha and 170ms translateY; stats bars reveal at 0/110/220ms with their verified 320ms overshoot scaleY; bag side panels travel 70/960 of the viewport over 190ms and return over 380ms while its body scales to 0.9 after a 150ms delay. The session glyph retains its 640ms rotation keyframes.
 - **Item / pill width animation (2026-11-02, DONE + device-verified):** `o9.b.a(float)` grows the selected item 48→72dp and its selector 40→64dp on the same 340ms `f167a` ValueAnimator. Kaizenly now animates both with `animateDpAsState(..., tween(340, EaseA))` (`navItemW` / `navPillW`), so the bar re-flows and the glyph slides. Resting bar = 6+48×3+72+6 = **228dp** (target 228dp) and stays constant while switching.
 - **Geometry fix (2026-11-02):** item row is wrap-content + `padding(horizontal = 6.dp)` inside the 64dp / 32dp-radius card; pill is 48×40dp / 20dp radius → **10dp** inset from card edge, same as target. Device-measured: card x198–881 = 684px = 228dp; stats pill bbox 660–851 × 2160–2279 = 192×120px = **64×40dp**, right inset 30px = 10dp; burst frame caught tab 0's pill still 64dp wide while tab 1 expanded.
 - **Size decision (rejected 2026-11-02):** do NOT adopt Blockit's runtime override `HomeActivity.f1()` (card 64dp→56dp, pill 40dp→~30.8dp, row margins 6dp→4dp). Keep current **64dp card / 32dp radius / 40dp pill / 20dp radius / 6dp margins** — bar will not be made smaller.
-- **Status:** PARTIAL → **pill alpha + item/pill widths + geometry MATCHED (340ms, EaseA), 2026-11-02, device-verified**. Still MISSING: AVD icon morphs, 640ms session rotation.
+- **Status:** **MATCHED** (pill alpha/tint and geometry, Canvas AVD-equivalent icon morphs, and session rotation device-verified on CPH2159; card/pill size decision preserved).
 
 ### 3. Press haptics timing
 - **Target evidence:**
@@ -333,4 +334,3 @@ Priority = user visibility × effort. Each = own small loop: implement → `asse
 14. ~~Implementation plan drafted~~ **DONE — see "Implementation plan" above (Tier 1/2/3 + won't-do + open decisions).**
 15. ~~Tier 1 items 2–6~~ **DONE + device-verified 2026-11-02** (item 1 skipped). Remaining Tier 1 tail: BottomNav bag badge (item 15 half).
 16. Next loop = Tier 2: toolbar chute pill glow pulse (item 11) → stats graph draw-in (item 25) → parachute rotationX flip (item 5).
-

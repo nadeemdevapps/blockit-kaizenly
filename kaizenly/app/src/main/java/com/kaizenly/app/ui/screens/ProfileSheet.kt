@@ -2,7 +2,7 @@ package com.kaizenly.app.ui.screens
 
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
+import com.kaizenly.app.core.ToastManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
@@ -103,7 +103,7 @@ fun ProfileSheet(
         try {
             context.startActivity(Intent.createChooser(intent, "Share App"))
         } catch (_: Throwable) {
-            Toast.makeText(context, "Nothing to share with", Toast.LENGTH_SHORT).show()
+            ToastManager.show("Nothing to share with")
         }
     }
 
@@ -119,7 +119,7 @@ fun ProfileSheet(
             try {
                 context.startActivity(web)
             } catch (_: Throwable) {
-                Toast.makeText(context, "Play Store is not available", Toast.LENGTH_SHORT).show()
+                ToastManager.show("Play Store is not available")
             }
         }
     }
@@ -263,7 +263,7 @@ fun ProfileSheet(
                     // Delete account - error outline
                     PressScale(onClick = {
                         // TODO: show confirmation dialog
-                        Toast.makeText(context, "Delete account confirmation needed", Toast.LENGTH_SHORT).show()
+                        ToastManager.show("Delete account confirmation needed")
                     }) {
                         Box(
                             Modifier
@@ -298,11 +298,7 @@ fun ProfileSheet(
             } else {
                 // Signed out: Sign in with Google (full width, 52dp, 18dp radius)
                 PressScale(onClick = {
-                    Toast.makeText(
-                        context,
-                        "Opening the Google menu.",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    ToastManager.show("Opening the Google menu.")
                     // TODO: Google Sign-In
                 }) {
                     Box(
@@ -333,7 +329,7 @@ fun ProfileSheet(
             ) {
                 PressScale(onClick = {
                     // TODO: open real privacy policy
-                    Toast.makeText(context, "Privacy Policy opens in browser", Toast.LENGTH_SHORT).show()
+                    ToastManager.show("Privacy Policy opens in browser")
                 }) {
                     Text(
                         "Privacy Policy",
@@ -345,7 +341,7 @@ fun ProfileSheet(
                 Text("·", color = c.creamVariant, fontSize = 12.sp)
                 PressScale(onClick = {
                     // TODO: open real terms
-                    Toast.makeText(context, "Terms of Service opens in browser", Toast.LENGTH_SHORT).show()
+                    ToastManager.show("Terms of Service opens in browser")
                 }) {
                     Text(
                         "Terms of Service",

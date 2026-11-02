@@ -3,7 +3,7 @@ package com.kaizenly.app.ui.screens
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
-import android.widget.Toast
+import com.kaizenly.app.core.ToastManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -147,13 +147,9 @@ fun SettingsScreen(
                             out.write(json.toByteArray(Charsets.UTF_8))
                         } ?: throw IllegalStateException("Could not open the file")
                     }
-                    Toast.makeText(context, "Backup saved", Toast.LENGTH_SHORT).show()
+                    ToastManager.show("Backup saved")
                 } catch (e: Exception) {
-                    Toast.makeText(
-                        context,
-                        "Export failed: ${e.message ?: "unknown error"}",
-                        Toast.LENGTH_LONG
-                    ).show()
+                    ToastManager.show("Export failed: ${e.message ?: "unknown error"}")
                 }
             }
         }
@@ -174,11 +170,7 @@ fun SettingsScreen(
                     pendingImportJson = json
                     confirmImport = true
                 } catch (e: Exception) {
-                    Toast.makeText(
-                        context,
-                        "Import failed: ${e.message ?: "unknown error"}",
-                        Toast.LENGTH_LONG
-                    ).show()
+                    ToastManager.show("Import failed: ${e.message ?: "unknown error"}")
                 }
             }
         }
@@ -492,20 +484,14 @@ fun SettingsScreen(
                                     com.kaizenly.app.widget.StreakWidgetProvider.refresh(context)
                                     com.kaizenly.app.widget.PresetWidgetProvider.refresh(context)
                                     onRevision()
-                                    Toast.makeText(
-                                        context,
+                                    ToastManager.show(
                                         "Restored: ${result.sessions} sessions, " +
-                                            "${result.bags} bags, ${result.routines} routines",
-                                        Toast.LENGTH_LONG
-                                    ).show()
+                                            "${result.bags} bags, ${result.routines} routines"
+                                    )
                                 } catch (e: BackupManager.InvalidBackup) {
-                                    Toast.makeText(context, e.message, Toast.LENGTH_LONG).show()
+                                    ToastManager.show(e.message ?: "Invalid backup")
                                 } catch (e: Exception) {
-                                    Toast.makeText(
-                                        context,
-                                        "Import failed: ${e.message ?: "unknown error"}",
-                                        Toast.LENGTH_LONG
-                                    ).show()
+                                    ToastManager.show("Import failed: ${e.message ?: "unknown error"}")
                                 }
                             }
                         }

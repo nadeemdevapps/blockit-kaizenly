@@ -39,6 +39,7 @@ import com.kaizenly.app.engine.RoutineScheduler
 import com.kaizenly.app.ui.HomeShell
 import com.kaizenly.app.ui.components.PermissionSheet
 import com.kaizenly.app.ui.components.PermissionType
+import com.kaizenly.app.ui.components.ToastOverlay
 import com.kaizenly.app.ui.screens.BlockSessionScreen
 import com.kaizenly.app.ui.screens.CelebrationScreen
 import com.kaizenly.app.ui.screens.InfoScreen
@@ -391,6 +392,8 @@ private fun KaizenlyRoot(
                 visible = permissionHelp,
                 onDismiss = { permissionHelp = false }
             )
+
+            ToastOverlay()
         }
     }
 }

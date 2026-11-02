@@ -4,18 +4,25 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun TimerGlyph(modifier: Modifier = Modifier, color: Color, accent: Color = color) {
-    Canvas(modifier) {
+fun TimerGlyph(
+    modifier: Modifier = Modifier,
+    color: Color,
+    accent: Color = color,
+    rotation: Float = 0f,
+) {
+    Canvas(modifier = modifier.graphicsLayer { rotationZ = rotation }) {
         val s = size.minDimension
         val stroke = s * 0.09f
         val r = s * 0.36f
@@ -50,24 +57,50 @@ fun BagGlyph(
     modifier: Modifier = Modifier,
     color: Color,
     accent: Color = Color.Transparent,
+    morph: Float = 1f,
 ) {
     Canvas(modifier) {
         val w = size.width
         val h = size.height
+        val elapsed = morph.coerceIn(0f, 1f) * 570f
+        val handleTravel = if (elapsed <= 190f) {
+            decelerateCubic(elapsed / 190f)
+        } else {
+            1f - overshoot((elapsed - 190f) / 380f)
+        }
+        val bodyScaleY = if (elapsed <= 150f) {
+            1f - 0.1f * accelerateCubic(elapsed / 150f)
+        } else {
+            0.9f + 0.1f * overshoot((elapsed - 150f) / 380f)
+        }
         val stroke = w * 0.075f
         val left = w * 0.18f
         val right = w * 0.82f
         val top = h * 0.30f
         val bottom = h * 0.82f
-        val body = Size(right - left, bottom - top)
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(left, top),
-            size = body,
-            cornerRadius = CornerRadius(w * 0.10f),
-            style = Stroke(stroke)
-        )
-        // handle
+        val bodyHeight = (bottom - top) * bodyScaleY
+        val bodyTop = bottom - bodyHeight
+        val panelShift = w * (70f / 960f) * handleTravel
+        val corner = w * 0.10f
+        val center = w * 0.5f
+        val leftPanel = Path().apply {
+            moveTo(center - panelShift, bodyTop)
+            lineTo(left + corner - panelShift, bodyTop)
+            quadraticTo(left - panelShift, bodyTop, left - panelShift, bodyTop + corner)
+            lineTo(left - panelShift, bottom - corner)
+            quadraticTo(left - panelShift, bottom, left + corner - panelShift, bottom)
+            lineTo(center - panelShift, bottom)
+        }
+        val rightPanel = Path().apply {
+            moveTo(center + panelShift, bodyTop)
+            lineTo(right - corner + panelShift, bodyTop)
+            quadraticTo(right + panelShift, bodyTop, right + panelShift, bodyTop + corner)
+            lineTo(right + panelShift, bottom - corner)
+            quadraticTo(right + panelShift, bottom, right - corner + panelShift, bottom)
+            lineTo(center + panelShift, bottom)
+        }
+        drawPath(leftPanel, color, style = Stroke(stroke))
+        drawPath(rightPanel, color, style = Stroke(stroke))
         drawRoundRect(
             color = color,
             topLeft = Offset(w * 0.38f, h * 0.18f),
@@ -83,30 +116,109 @@ fun BagGlyph(
 }
 
 @Composable
-fun GridGlyph(modifier: Modifier = Modifier, color: Color, accent: Color = color) {
+fun GridGlyph(modifier: Modifier = Modifier, color: Color, accent: Color = color, morph: Float = 1f) {
     Canvas(modifier) {
         val s = size.minDimension
         val gap = s * 0.13f
         val cell = (s - gap) / 2f
         val r = CornerRadius(s * 0.045f)
-        drawRoundRect(color, Offset(0f, 0f), Size(cell, cell), r)
-        drawRoundRect(color, Offset(cell + gap, 0f), Size(cell, cell), r)
-        drawRoundRect(accent, Offset(0f, cell + gap), Size(cell, cell), r)
-        drawRoundRect(accent, Offset(cell + gap, cell + gap), Size(cell, cell), r)
+        val cx = (s - cell * 2f - gap) / 2f
+        val cy = (s - cell * 2f - gap) / 2f
+        val elapsed = morph.coerceIn(0f, 1f) * 440f
+        drawTile(color, cx, cy, cell, r, elapsed, 0f)
+        drawTile(
+            color.copy(alpha = color.alpha * 0.78f),
+            cx + cell + gap,
+            cy,
+            cell,
+            r,
+            elapsed,
+            90f
+        )
+        drawTile(accent, cx, cy + cell + gap, cell, r, elapsed, 180f)
+        drawTile(
+            accent.copy(alpha = accent.alpha * 0.78f),
+            cx + cell + gap,
+            cy + cell + gap,
+            cell,
+            r,
+            elapsed,
+            270f
+        )
     }
 }
 
 @Composable
-fun StatsGlyph(modifier: Modifier = Modifier, color: Color, accent: Color = color) {
+fun StatsGlyph(modifier: Modifier = Modifier, color: Color, accent: Color = color, morph: Float = 1f) {
     Canvas(modifier) {
         val w = size.width
         val h = size.height
         val bar = w * 0.18f
         val gap = (w - bar * 3) / 2f
-        drawRoundRect(color, Offset(0f, h * 0.52f), Size(bar, h * 0.48f), CornerRadius(bar * 0.28f))
-        drawRoundRect(accent, Offset(bar + gap, h * 0.12f), Size(bar, h * 0.88f), CornerRadius(bar * 0.28f))
-        drawRoundRect(color, Offset((bar + gap) * 2f, h * 0.34f), Size(bar, h * 0.66f), CornerRadius(bar * 0.28f))
+        val elapsed = morph.coerceIn(0f, 1f) * 540f
+        val radius = CornerRadius(bar * 0.28f)
+        drawBar(color, 0f, h, bar, h * 0.52f, radius, elapsed, 0f)
+        drawBar(color, (bar + gap) * 2f, h, bar, h * 0.66f, radius, elapsed, 110f)
+        drawBar(accent, bar + gap, h, bar, h * 0.88f, radius, elapsed, 220f)
     }
+}
+
+private fun DrawScope.drawTile(
+    color: Color,
+    x: Float,
+    y: Float,
+    cell: Float,
+    cornerRadius: CornerRadius,
+    elapsed: Float,
+    delay: Float,
+) {
+    val localTime = elapsed - delay
+    val alpha = (localTime / 140f).coerceIn(0f, 1f)
+    val riseProgress = (localTime / 170f).coerceIn(0f, 1f)
+    val rise = 4.dp.toPx() * (1f - decelerateCubic(riseProgress))
+    drawRoundRect(
+        color = color.copy(alpha = color.alpha * alpha),
+        topLeft = Offset(x, y - rise),
+        size = Size(cell, cell),
+        cornerRadius = cornerRadius
+    )
+}
+
+private fun DrawScope.drawBar(
+    color: Color,
+    x: Float,
+    bottom: Float,
+    width: Float,
+    fullHeight: Float,
+    cornerRadius: CornerRadius,
+    elapsed: Float,
+    delay: Float,
+) {
+    val localTime = elapsed - delay
+    if (localTime < 0f) return
+    val progress = overshoot((localTime / 320f).coerceIn(0f, 1f))
+    val visibleHeight = fullHeight * (0.12f + 0.88f * progress)
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(x, bottom - visibleHeight),
+        size = Size(width, visibleHeight),
+        cornerRadius = cornerRadius
+    )
+}
+
+private fun decelerateCubic(progress: Float): Float {
+    val remaining = 1f - progress.coerceIn(0f, 1f)
+    return 1f - remaining * remaining * remaining
+}
+
+private fun accelerateCubic(progress: Float): Float {
+    val value = progress.coerceIn(0f, 1f)
+    return value * value * value
+}
+
+private fun overshoot(progress: Float): Float {
+    val shifted = progress.coerceIn(0f, 1f) - 1f
+    return shifted * shifted * (3f * shifted + 2f) + 1f
 }
 
 @Composable

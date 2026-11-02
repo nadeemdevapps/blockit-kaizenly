@@ -9,8 +9,7 @@ import android.provider.Settings
 import android.util.DisplayMetrics
 import android.view.View
 import android.view.WindowManager
-import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
+import com.kaizenly.app.core.ToastManager
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
@@ -22,10 +21,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -117,8 +112,6 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 private val RoutineEaseA = CubicBezierEasing(0.2f, 0f, 0f, 1f)
-private val RoutineEaseB = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
-private val RoutineEaseC = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
 
 private class RoutineOverlap(val other: Int, val from: Int, val to: Int)
 
@@ -172,7 +165,6 @@ fun RoutinesScreen(
     val startTotal = hour * 60 + minute
     val endTotal = (startTotal + duration) % (24 * 60)
 
-    var chipText by remember { mutableStateOf<String?>(null) }
     var overlap by remember { mutableStateOf<RoutineOverlap?>(null) }
     var sheetVisible by remember { mutableStateOf(false) }
     var pendingEnable by remember { mutableStateOf(false) }
@@ -188,7 +180,7 @@ fun RoutinesScreen(
     }
 
     fun chip(text: String) {
-        chipText = text
+        ToastManager.show(text)
     }
 
     fun enableNow() {
@@ -206,6 +198,7 @@ fun RoutinesScreen(
         prefs.setRoutineEnabled(selected, false)
         RoutineScheduler.rescheduleAll(context)
         onRevision()
+        chip("Routine off")
     }
 
     fun overlapFor(index: Int): RoutineOverlap? {
@@ -234,7 +227,7 @@ fun RoutinesScreen(
             return
         }
         if (prefs.parachutes < 1) {
-            Toast.makeText(context, "The routine requires at least one parachute", Toast.LENGTH_SHORT).show()
+            ToastManager.show("The routine requires at least one parachute")
             return
         }
         val clash = overlapFor(selected)
@@ -276,13 +269,6 @@ fun RoutinesScreen(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    LaunchedEffect(chipText) {
-        if (chipText != null) {
-            delay(2600)
-            chipText = null
-        }
     }
 
     fun publishChange() {
@@ -419,11 +405,7 @@ fun RoutinesScreen(
                             onOpenPremium()
                             false
                         } else if (prefs.parachutes < 1) {
-                            Toast.makeText(
-                                context,
-                                "The routine requires at least one parachute",
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            ToastManager.show("The routine requires at least one parachute")
                             false
                         } else {
                             val clash = overlapFor(selected)
@@ -563,29 +545,6 @@ fun RoutinesScreen(
             }
         }
 
-        AnimatedVisibility(
-            visible = chipText != null,
-            enter = fadeIn(tween(240, easing = RoutineEaseB)) +
-                slideInVertically(tween(240, easing = RoutineEaseB)) { it / 2 },
-            exit = fadeOut(tween(220, easing = RoutineEaseC)) +
-                slideOutVertically(tween(220, easing = RoutineEaseC)) { it / 2 },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 24.dp)
-        ) {
-            Surface(
-                color = c.cream,
-                shape = RoundedCornerShape(19.dp),
-                shadowElevation = 6.dp
-            ) {
-                Text(
-                    chipText.orEmpty(),
-                    color = c.background,
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                )
-            }
-        }
     }
 
     // ---------------------------------------------------------------- dialogs

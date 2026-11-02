@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -30,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -41,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
@@ -467,12 +468,54 @@ val pill by animateFloatAsState(if (selected) 1f else 0f, tween(340, easing = Ea
 
 @Composable
 private fun NavGlyph(index: Int, color: Color, accent: Color, selected: Boolean) {
-    val scale by animateFloatAsState(if (selected) 1f else 0.9f, tween(220), label = "navGlyph")
-    val m = Modifier.size(24.dp).scale(scale)
+    val m = Modifier.size(24.dp)
+    val morphDuration = when (index) {
+        1 -> 570
+        2 -> 440
+        3 -> 540
+        else -> 340
+    }
+    val morphAnim = remember(index) { Animatable(1f) }
+    val morph by snapshotFlow { morphAnim.value }.collectAsState(initial = 1f)
+    LaunchedEffect(selected, index) {
+        if (selected && index in 1..3) {
+            morphAnim.snapTo(0f)
+            morphAnim.animateTo(
+                1f,
+                animationSpec = tween(morphDuration, easing = LinearEasing)
+            )
+        } else {
+            morphAnim.snapTo(1f)
+        }
+    }
+
+    // Session icon (index 0): rotation keyframes 0→-22→16→-9→4→0 over 640ms (f167a = EaseA),
+    // replayed each time the session tab becomes selected.
+    val rotationAnim = remember { Animatable(0f) }
+    val rotation by snapshotFlow { rotationAnim.value }.collectAsState(initial = 0f)
+    LaunchedEffect(selected) {
+        if (selected && index == 0) {
+            rotationAnim.animateTo(
+                targetValue = 0f,
+                animationSpec = keyframes {
+                    durationMillis = 640
+                    0f at 0
+                    -22f at 100
+                    16f at 250
+                    -9f at 400
+                    4f at 550
+                    0f at 640
+                }
+            )
+        } else {
+            rotationAnim.snapTo(0f)
+        }
+    }
+
     when (index) {
-        0 -> TimerGlyph(m, color)
-        1 -> BagGlyph(m, color, if (selected) color else accent)
-        2 -> GridGlyph(m, color, if (selected) color else accent)
-        else -> StatsGlyph(m, color, if (selected) color else accent)
+        0 -> TimerGlyph(m, color, rotation = rotation)
+        1 -> BagGlyph(m, color, if (selected) color else accent, morph = morph)
+        2 -> GridGlyph(m, color, accent, morph = morph)
+        else -> StatsGlyph(m, color, if (selected) color else accent, morph = morph)
     }
 }
