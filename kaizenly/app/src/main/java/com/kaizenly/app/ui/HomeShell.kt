@@ -299,13 +299,20 @@ private fun TopBar(
         }
     }
     val pulse = (0.5 - cos(glowAnim.value * 2 * PI) * 0.5).coerceIn(0.0, 1.0).pow(0.55).toFloat()
+    // Blockit: blend(colorSurfaceBright, colorPrimaryContainer, 0.55) — peak is 55% toward accent,
+    // not pure accent. Keeps the glow muted so it doesn't go too dark/bright at the extreme.
+    val blendTo = Color(
+        red = c.surfaceBright.red + (c.accent.red - c.surfaceBright.red) * 0.55f,
+        green = c.surfaceBright.green + (c.accent.green - c.surfaceBright.green) * 0.55f,
+        blue = c.surfaceBright.blue + (c.accent.blue - c.surfaceBright.blue) * 0.55f,
+        alpha = c.surfaceBright.alpha + (c.accent.alpha - c.surfaceBright.alpha) * 0.55f
+    )
     val from = c.surfaceBright
-    val to = c.accent
     val pillBg = Color(
-        red = from.red + (to.red - from.red) * pulse,
-        green = from.green + (to.green - from.green) * pulse,
-        blue = from.blue + (to.blue - from.blue) * pulse,
-        alpha = from.alpha + (to.alpha - from.alpha) * pulse
+        red = from.red + (blendTo.red - from.red) * pulse,
+        green = from.green + (blendTo.green - from.green) * pulse,
+        blue = from.blue + (blendTo.blue - from.blue) * pulse,
+        alpha = from.alpha + (blendTo.alpha - from.alpha) * pulse
     )
     Box(
         Modifier
