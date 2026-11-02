@@ -54,7 +54,7 @@ Read-only analysis. No source code changes. Evidence from decompiled target (`an
   - Auto-dismiss: 2600ms delayed runnable.
   - Exit: alpha→0 + translationY `10dp*density`, 220ms, interpolator `a9.a.f169c`, then remove view.
   - Duplicate message handling: if same text shown again, cancel anim, reset alpha/translation, reset 2600ms timer.
-- **Kaizenly:** `ToastManager` drives a root-level Compose card; all 14 calls in `ProfileSheet`, `RoutinesScreen`, and `SettingsScreen` use it. It keeps the duplicate-message timer reset, 19dp radius, 6dp elevation, 13sp text, and 240/220ms enter/exit with the 2600ms timeout.
+- **Kaizenly:** `ToastManager` drives a root-level Compose card; all toast calls in `ProfileSheet`, `RoutinesScreen`, and `SettingsScreen` use it. It keeps the duplicate-message timer reset, 19dp radius, 6dp elevation, 13sp text, and 240/220ms enter/exit with the 2600ms timeout. The card now grows from 0.9 scale while rising from below; it shrinks to 0.9 while dropping on exit.
 - **Overlay fix (2026-11-02):** Only compose the card while a message is present; `Card` clips its background to the rounded shape. The toast stays bottom-center but is lifted above the 64dp bottom nav plus breathing room (96dp overlay inset in addition to its 24dp toast margin), so it no longer covers the nav icons.
 - **Device verification (2026-11-02):** Routine ON and OFF each trigger the custom dark `surfaceBright` card (`Routine on · 10h from 23:30` / `Routine off`) and it appears above, not over, the nav bar. Confirmed by screenshot after real vertical-drag toggle. No system cream toast is shown.
 - **Status:** **MATCHED** (all toast entry points use the custom overlay; routine ON/OFF GUI-verified).
