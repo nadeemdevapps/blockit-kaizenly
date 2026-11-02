@@ -100,7 +100,7 @@ private val Light = KaizenColors(
     muted = Color(0xFF787170),
     presetSelected = Color(0xFF615B5A),
     presetSelectedText = Color(0xFFF4EFEE),
-    navBackground = Color(0xFFE0E0E0),
+    navBackground = Color(0xFFFFFFFF),
     danger = Color(0xFFB3261E),
 )
 
