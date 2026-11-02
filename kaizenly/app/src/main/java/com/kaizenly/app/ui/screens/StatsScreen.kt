@@ -6,8 +6,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -406,65 +406,75 @@ private fun RotaryWheel(
     }
 
     Canvas(
-        modifier
-            .pointerInput(safeCount, maxIndex) {
-                fun pick(x: Float, y: Float): Int {
-                    val cx = size.width / 2f
-                    val cy = size.height / 2f
-                    var degrees = Math.toDegrees(
-                        atan2((y - cy).toDouble(), (x - cx).toDouble())
-                    ).toFloat() - 150f
-                    while (degrees < 0f) degrees += 360f
-                    while (degrees >= 360f) degrees -= 360f
-                    if (degrees > 240f) {
-                        degrees = if (degrees - 240f < 360f - degrees) 240f else 0f
+        modifier.pointerInput(safeCount, maxIndex) {
+            val centerX = size.width / 2f
+            val centerY = size.height / 2f
+            val touchRadius = min(size.width, size.height) / 2f - 4.dp.toPx()
+            val maxSelectable = min(maxIndex, safeCount - 1)
+
+            fun inside(x: Float, y: Float): Boolean =
+                hypot((x - centerX).toDouble(), (y - centerY).toDouble()) <= touchRadius
+
+            fun angle(x: Float, y: Float): Float =
+                Math.toDegrees(atan2((y - centerY).toDouble(), (x - centerX).toDouble())).toFloat()
+
+            fun pick(x: Float, y: Float): Int {
+                var degrees = angle(x, y) - 150f
+                while (degrees < 0f) degrees += 360f
+                while (degrees >= 360f) degrees -= 360f
+                if (degrees > 240f) {
+                    degrees = if (degrees - 240f < 360f - degrees) 240f else 0f
+                }
+                return min(maxSelectable, (degrees / 240f * (safeCount - 1)).roundToInt())
+            }
+
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                if (!inside(down.position.x, down.position.y)) return@awaitEachGesture
+                down.consume()
+
+                var dragging = false
+                var lastAngle = angle(down.position.x, down.position.y)
+                try {
+                    while (true) {
+                        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+                            ?: break
+                        if (!change.pressed) {
+                            if (!dragging) onSelect(pick(change.position.x, change.position.y))
+                            break
+                        }
+
+                        if (!dragging) {
+                            val distance = hypot(
+                                (change.position.x - down.position.x).toDouble(),
+                                (change.position.y - down.position.y).toDouble()
+                            )
+                            if (distance > viewConfiguration.touchSlop) {
+                                dragging = true
+                                isDragging = true
+                                lastAngle = angle(change.position.x, change.position.y)
+                                change.consume()
+                            }
+                        } else {
+                            val currentAngle = angle(change.position.x, change.position.y)
+                            var delta = currentAngle - lastAngle
+                            while (delta > 180f) delta -= 360f
+                            while (delta < -180f) delta += 360f
+                            lastAngle = currentAngle
+                            val step = (delta / 240f) * (safeCount - 1) * ROTARY_DRAG_SENSITIVITY
+                            val next = (fraction + step).coerceIn(0f, 1f)
+                            fraction = next
+                            val index = (next * (safeCount - 1)).roundToInt()
+                                .coerceIn(0, maxSelectable)
+                            onSelect(index)
+                            change.consume()
+                        }
                     }
-                    val maxSelectable = min(maxIndex, safeCount - 1)
-                    return min(
-                        maxSelectable,
-                        (degrees / 240f * (safeCount - 1)).roundToInt()
-                    )
-                }
-                fun inside(x: Float, y: Float): Boolean {
-                    val r = min(size.width, size.height) / 2f - 4.dp.toPx()
-                    return hypot((x - size.width / 2f).toDouble(), (y - size.height / 2f).toDouble()) <= r
-                }
-                detectTapGestures { position ->
-                    if (inside(position.x, position.y)) onSelect(pick(position.x, position.y))
+                } finally {
+                    if (dragging) isDragging = false
                 }
             }
-            .pointerInput(safeCount, maxIndex) {
-                var lastAngle = 0f
-                detectDragGestures(
-                    onDragStart = { position ->
-                        isDragging = true
-                        val cx = size.width / 2f
-                        val cy = size.height / 2f
-                        lastAngle = Math.toDegrees(
-                            atan2((position.y - cy).toDouble(), (position.x - cx).toDouble())
-                        ).toFloat()
-                    },
-                    onDragEnd = { isDragging = false },
-                    onDragCancel = { isDragging = false }
-                ) { change, _ ->
-                    change.consume()
-                    val cx = size.width / 2f
-                    val cy = size.height / 2f
-                    val angle = Math.toDegrees(
-                        atan2((change.position.y - cy).toDouble(), (change.position.x - cx).toDouble())
-                    ).toFloat()
-                    var delta = angle - lastAngle
-                    while (delta > 180f) delta -= 360f
-                    while (delta < -180f) delta += 360f
-                    lastAngle = angle
-                    val step = (delta / 240f) * (safeCount - 1)
-                    val next = (fraction + step).coerceIn(0f, 1f)
-                    fraction = next
-                    val index = (next * (safeCount - 1)).roundToInt()
-                        .coerceIn(0, min(maxIndex, safeCount - 1))
-                    onSelect(index)
-                }
-            }
+        }
     ) {
         val center = Offset(size.width / 2f, size.height / 2f)
         val radius = min(size.width, size.height) / 2f - 10.dp.toPx()
@@ -514,6 +524,8 @@ private fun RotaryWheel(
 private val RotarySettleEasing = Easing { fraction ->
     1f - (1f - fraction).pow(3.2f)
 }
+
+private const val ROTARY_DRAG_SENSITIVITY = 0.25f
 
 // ---------------------------------------------------------------------- data
 
