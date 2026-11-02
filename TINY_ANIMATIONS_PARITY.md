@@ -141,9 +141,9 @@ Read-only analysis. No source code changes. Evidence from decompiled target (`an
 
 ### 11. User-observed: toolbar chute pill glow pulse
 - **Target evidence:** `HomeActivity` (when `i3==0` / session just completed): `toolbarChutePill` card background animates from `colorSurfaceBright` to `blend(colorSurfaceBright, colorPrimaryContainer, 0.55)` over 3400ms, linear, with update listener `pow(0.5 - cos(value*2π)*0.5, 0.55)` (cosine pulse). On animation end, if still active, restarts after 2000ms delay (`H1` flag).
-- **Kaizenly:** No `toolbarChutePill` glow/pulse found (`glow` grep = 0).
-- **Status:** MISSING.
-- **User observation:** Correct — the parachute capsule glows (pulses) repeatedly.
+- **Kaizenly:** `HomeShell.kt TopBar` parachute pill (right side of top bar, next to `KAIZENLY` wordmark) now pulses: `Animatable` + `LaunchedEffect` animates pill background from `surfaceBright` to `blend(surfaceBright, accent, 0.55)` over 3400ms `LinearEasing`, cosine pulse curve `pow(0.5 - cos(value*2π)*0.5, 0.55)`, restarts after 2000ms delay while `parachutes > 0`. Streak pill (left side) stays static, matching target.
+- **Device-verified:** pill color moved RGB(161,84,54) → RGB(179,91,56) in 1.5s on CPH2159. Screenshots: `blockit-shots\glow-verify-1`, `glow-verify-2`, `zoom-pill.png`.
+- **Status:** MISSING → **IMPLEMENTED (2026-11-02, device-verified)**.
 
 ### 12. Profile chip enter (account capsule)
 - **Target evidence:** `z8.e3.g`: view alpha 0→1, translationY 16dp→0, scale 0.9→1.0, startDelay per item (120ms/235ms), duration 360ms, `OvershootInterpolator(1.7)`.

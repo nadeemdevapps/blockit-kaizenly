@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -57,6 +58,10 @@ import com.kaizenly.app.core.Prefs
 import com.kaizenly.app.data.SessionRepository
 import com.kaizenly.app.ui.components.BagGlyph
 import com.kaizenly.app.ui.components.ChuteToken
+import kotlin.math.cos
+import kotlin.math.PI
+import kotlin.math.pow
+import kotlinx.coroutines.delay
 import com.kaizenly.app.ui.components.GridGlyph
 import com.kaizenly.app.ui.components.KaizenHaptics
 import com.kaizenly.app.ui.components.PixelWordmark
@@ -277,6 +282,31 @@ private fun TopBar(
     onProfile: () -> Unit,
 ) {
     val c = LocalKaizenColors.current
+    // Blockit toolbarChutePill glow pulse: pill background animates from surfaceBright to
+    // blend(surfaceBright, accent, 0.55) over 3400ms (linear), cosine pulse curve
+    // pow(0.5 - cos(value*2π)*0.5, 0.55), restarts after 2000ms delay while parachutes > 0.
+    val glowAnim = remember { Animatable(0f) }
+    val shouldPulse = parachutes > 0
+    LaunchedEffect(shouldPulse) {
+        if (shouldPulse) {
+            while (true) {
+                glowAnim.snapTo(0f)
+                glowAnim.animateTo(1f, tween(3400, easing = LinearEasing))
+                delay(2000)
+            }
+        } else {
+            glowAnim.snapTo(0f)
+        }
+    }
+    val pulse = (0.5 - cos(glowAnim.value * 2 * PI) * 0.5).coerceIn(0.0, 1.0).pow(0.55).toFloat()
+    val from = c.surfaceBright
+    val to = c.accent
+    val pillBg = Color(
+        red = from.red + (to.red - from.red) * pulse,
+        green = from.green + (to.green - from.green) * pulse,
+        blue = from.blue + (to.blue - from.blue) * pulse,
+        alpha = from.alpha + (to.alpha - from.alpha) * pulse
+    )
     Box(
         Modifier
             .fillMaxWidth()
@@ -326,7 +356,7 @@ private fun TopBar(
                 .align(Alignment.CenterEnd)
                 .height(40.dp)
                 .clip(RoundedCornerShape(20.dp))
-                .background(c.surfaceBright),
+                .background(pillBg),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
