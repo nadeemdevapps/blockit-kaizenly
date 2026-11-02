@@ -28,13 +28,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -69,6 +73,13 @@ fun KaizenBottomSheet(
     val c = LocalKaizenColors.current
     val scope = rememberCoroutineScope()
     val drag = remember { Animatable(0f) }
+    // Blockit it.mirko.widget.q/x0: handle scale 0.8 on grab (120ms), back to 1.0 on release (150ms).
+    val handleScale = remember { Animatable(1f) }
+    val handlePressed = remember { mutableStateOf(false) }
+    LaunchedEffect(handlePressed.value) {
+        if (handlePressed.value) handleScale.animateTo(0.8f, tween(120))
+        else handleScale.animateTo(1f, tween(150))
+    }
     val dismissThreshold = with(LocalDensity.current) { 96.dp.toPx() }
 
     Box(Modifier.fillMaxSize()) {
@@ -116,7 +127,7 @@ fun KaizenBottomSheet(
                     .padding(bottom = drag.value.toInt().dp)
                     .padding(start = 24.dp, end = 24.dp, bottom = 24.dp)
             ) {
-                SheetHandle()
+                SheetHandle(handleScale = handleScale, onPressedChange = { handlePressed.value = it })
                 content()
             }
         }
@@ -124,14 +135,25 @@ fun KaizenBottomSheet(
 }
 
 @Composable
-private fun SheetHandle() {
+private fun SheetHandle(
+    handleScale: Animatable<Float, *>,
+    onPressedChange: (Boolean) -> Unit,
+) {
     Box(
         Modifier
             .fillMaxWidth()
-            .padding(top = 12.dp, bottom = 24.dp),
+            .padding(top = 12.dp, bottom = 24.dp)
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        onPressedChange(event.changes.any { it.pressed })
+                    }
+                }
+            },
         contentAlignment = Alignment.Center
     ) {
-        Canvas(Modifier.width(32.dp).height(4.dp)) {
+        Canvas(Modifier.width(32.dp).height(4.dp).scale(handleScale.value)) {
             drawRoundRect(
                 color = Color(0xFF7C756D),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f)

@@ -69,6 +69,7 @@ import com.kaizenly.app.ui.screens.RoutinesScreen
 import com.kaizenly.app.ui.screens.SessionScreen
 import com.kaizenly.app.ui.screens.StatsScreen
 import com.kaizenly.app.ui.screens.TowerScreen
+import com.kaizenly.app.ui.theme.EaseA
 import com.kaizenly.app.ui.theme.LocalKaizenColors
 import com.kaizenly.app.ui.theme.LocalKaizenHaptics
 import kotlinx.coroutines.launch
@@ -394,10 +395,12 @@ private fun BottomNav(tab: Int, onSelect: (Int) -> Unit) {
         ) {
             for (index in 0 until 4) {
                 val selected = tab == index
-                val pill by animateFloatAsState(if (selected) 1f else 0f, tween(220), label = "navPill")
+                // Blockit o9.b.setMenuItemSelectedAnim: selector pill alpha 0->1 over 340ms (a9.a.f167a
+// = EaseA). Tint set instantly in target but kept animated here at the same 340ms.
+val pill by animateFloatAsState(if (selected) 1f else 0f, tween(340, easing = EaseA), label = "navPill")
                 val tint by animateColorAsState(
                     if (selected) c.onSelectedPill else c.peach,
-                    tween(220),
+                    tween(340, easing = EaseA),
                     label = "navTint"
                 )
                 Box(

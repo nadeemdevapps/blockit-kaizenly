@@ -1,6 +1,7 @@
 package com.kaizenly.app.ui.screens
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -23,7 +24,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,6 +52,8 @@ import com.kaizenly.app.ui.components.rememberKaizenHaptics
 import com.kaizenly.app.ui.graphics.AppIconLoader
 import com.kaizenly.app.ui.theme.LocalKaizenColors
 import com.kaizenly.app.ui.theme.LocalKaizenHaptics
+import com.kaizenly.app.ui.theme.EaseFast
+import com.kaizenly.app.ui.theme.Overshoot30
 
 @Composable
 fun BagsScreen(
@@ -68,6 +73,22 @@ fun BagsScreen(
 
     val bag = prefs.activeBag
     val slots = remember(revision, bag, prefs.sixthSlotOwned) { prefs.slots(bag) }
+
+    // Blockit HomeActivity.u(int): controlChuteCount pops to 1.35x (130ms f168b) when the
+    // count increases, then back to 1.0 (240ms Overshoot(3.0)); controlChuteBadge (8dp) scales
+    // 0<->1 over 200ms when the count hits 0.
+    val chuteCountScale = remember { Animatable(1f) }
+    val chuteBadgeScale = remember { Animatable(if (prefs.parachutes == 0) 1f else 0f) }
+    var prevParachutes by remember { mutableIntStateOf(prefs.parachutes) }
+    LaunchedEffect(prefs.parachutes) {
+        if (prefs.parachutes > prevParachutes) {
+            chuteCountScale.snapTo(1f)
+            chuteCountScale.animateTo(1.35f, tween(130, easing = EaseFast))
+            chuteCountScale.animateTo(1f, tween(240, easing = Overshoot30))
+        }
+        prevParachutes = prefs.parachutes
+        chuteBadgeScale.animateTo(if (prefs.parachutes == 0) 1f else 0f, tween(200))
+    }
     val limit = if (prefs.sixthSlotOwned) 6 else 3
     val selectedPackages = remember(revision, bag) { prefs.whitelist(bag) }
 
@@ -224,6 +245,7 @@ fun BagsScreen(
                         .align(Alignment.TopEnd)
                         .padding(top = 12.dp, end = 12.dp)
                         .size(8.dp)
+                        .scale(chuteBadgeScale.value)
                         .clip(RoundedCornerShape(2.dp))
                         .background(c.accent)
                 )
@@ -239,7 +261,8 @@ fun BagsScreen(
                         color = c.cream,
                         fontSize = 30.sp,
                         fontWeight = FontWeight.SemiBold,
-                        lineHeight = 32.sp
+                        lineHeight = 32.sp,
+                        modifier = Modifier.scale(chuteCountScale.value)
                     )
                 }
             }

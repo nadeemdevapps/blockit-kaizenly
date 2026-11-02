@@ -9,6 +9,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,7 +40,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
@@ -47,9 +50,13 @@ import androidx.compose.ui.unit.sp
 import com.kaizenly.app.core.Prefs
 import com.kaizenly.app.ui.components.MinuteWheel
 import com.kaizenly.app.ui.components.PixelNumber
+import com.kaizenly.app.ui.components.KaizenHaptics
 import com.kaizenly.app.ui.components.PressScale
+import com.kaizenly.app.ui.components.rememberKaizenHaptics
+import com.kaizenly.app.ui.theme.EaseFast
 import com.kaizenly.app.ui.theme.KaizenlyTheme
 import com.kaizenly.app.ui.theme.LocalKaizenColors
+import com.kaizenly.app.ui.theme.LocalKaizenHaptics
 import com.kaizenly.app.ui.theme.OnAccent
 import kotlinx.coroutines.launch
 import kotlin.math.max
@@ -195,10 +202,26 @@ private fun WidgetWheelPanel(widgetId: Int, editIndex: Int, onClose: () -> Unit)
             ) {
                 Spacer(Modifier.weight(1f))
                 if (editing) {
+                    val haptics = rememberKaizenHaptics()
+                    val hapticsEnabled = LocalKaizenHaptics.current
+                    val deleteScale = remember { Animatable(1f) }
+                    val deleteScope = rememberCoroutineScope()
                     Box(
                         Modifier
                             .size(48.dp)
-                            .clickable { deleteCurrent() },
+                            .scale(deleteScale.value)
+                            .pointerInput(Unit) {
+                                detectTapGestures(
+                                    onPress = {
+                                        if (hapticsEnabled) haptics.tap() // 10ms
+                                        deleteScope.launch { deleteScale.animateTo(0.88f, tween(110, easing = EaseFast)) }
+                                        val released = tryAwaitRelease()
+                                        if (hapticsEnabled) haptics.tick() // 6ms
+                                        deleteScope.launch { deleteScale.animateTo(1f, tween(160, easing = EaseFast)) }
+                                    },
+                                    onTap = { deleteCurrent() }
+                                )
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(

@@ -7,6 +7,7 @@ import android.os.Vibrator
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -623,11 +624,19 @@ fun MinuteWheel(
 ) {
     val c = LocalKaizenColors.current
     val hapticsEnabled = LocalKaizenHaptics.current
+    val context = LocalContext.current
+    val vibrator = remember { context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator }
+    val scope = rememberCoroutineScope()
     val currentMinutes by rememberUpdatedState(minutes)
     val currentOnMinutes by rememberUpdatedState(onMinutes)
     var dragStart by remember { mutableStateOf(currentMinutes) }
     var dragAmount by remember { mutableStateOf(0f) }
     var lastSent by remember { mutableStateOf(currentMinutes) }
+    // Blockit HapticSlider: at min/max limit the knob wobbles (ofFloat 0,-f/8,f/8,-f/6,f/6,0)
+    // and fires a 3-pulse waveform buzz once per approach to the limit.
+    val wobble = remember { Animatable(0f) }
+    var wobbleArmed by remember { mutableStateOf(true) }
+    var lastDragAmount by remember { mutableStateOf(0f) }
 
     // `setAccentActive`: a 920 ms linear repeat; fraction < 0.5 -> 1.0 else 0.12.
     val pulse = remember { Animatable(0f) }
@@ -650,19 +659,54 @@ fun MinuteWheel(
                     dragStart = currentMinutes
                     dragAmount = 0f
                     lastSent = currentMinutes
+                    wobbleArmed = true
+                    lastDragAmount = 0f
                 },
-                onDragEnd = { dragAmount = 0f },
-                onDragCancel = { dragAmount = 0f }
+                onDragEnd = { dragAmount = 0f; wobbleArmed = true; lastDragAmount = 0f },
+                onDragCancel = { dragAmount = 0f; wobbleArmed = true; lastDragAmount = 0f }
             ) { change, drag ->
                 change.consume()
                 dragAmount += drag.y
                 val delta = (dragAmount / size.height * 60f).roundToInt()
-                val next = (dragStart - delta).coerceIn(min, max)
+                val raw = dragStart - delta
+                val next = raw.coerceIn(min, max)
+                val clamped = (raw != next)
                 if (next != lastSent) {
                     lastSent = next
                     if (hapticsEnabled) haptics.tick()
                     currentOnMinutes(next)
                 }
+                val atLimit = (next == min || next == max)
+                // wobble + waveform buzz once per approach to a limit
+                if (atLimit && wobbleArmed && dragAmount != lastDragAmount) {
+                    wobbleArmed = false
+                    if (hapticsEnabled && vibrator != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        vibrator.vibrate(
+                            VibrationEffect.createWaveform(
+                                longArrayOf(0, 10, 60, 15, 60, 20),
+                                intArrayOf(0, 255, 0, 255, 0, 255),
+                                -1
+                            )
+                        )
+                    }
+                    scope.launch {
+                        wobble.snapTo(0f)
+                        wobble.animateTo(
+                            targetValue = 0f,
+                            animationSpec = keyframes {
+                                durationMillis = 300
+                                0f at 0
+                                -1f / 8f at 50
+                                1f / 8f at 100
+                                -1f / 6f at 150
+                                1f / 6f at 200
+                                0f at 300
+                            }
+                        )
+                    }
+                }
+                if (!atLimit) wobbleArmed = true
+                lastDragAmount = dragAmount
             }
         }
     ) {
@@ -686,11 +730,13 @@ fun MinuteWheel(
                     )
                 }
             }
+            // wobble shifts the accent band horizontally (Blockit HapticSlider.P).
+            val wobblePx = wobble.value * 24.dp.toPx()
             for (dy in floatArrayOf(-h / 2f, h / 2f)) {
                 drawLine(
                     color = c.accent.copy(alpha = accentAlpha),
-                    start = Offset(accentInset, shift + dy),
-                    end = Offset(w - accentInset, shift + dy),
+                    start = Offset(accentInset + wobblePx, shift + dy),
+                    end = Offset(w - accentInset + wobblePx, shift + dy),
                     strokeWidth = accentStroke,
                     cap = StrokeCap.Round
                 )
