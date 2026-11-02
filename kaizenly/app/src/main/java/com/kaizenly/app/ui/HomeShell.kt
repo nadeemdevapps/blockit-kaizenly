@@ -282,17 +282,19 @@ private fun TopBar(
     onProfile: () -> Unit,
 ) {
     val c = LocalKaizenColors.current
+    val shouldPulse = parachutes > 0
     // Blockit toolbarChutePill glow pulse: pill background animates from surfaceBright to
     // blend(surfaceBright, accent, 0.55) over 3400ms (linear), cosine pulse curve
     // pow(0.5 - cos(value*2π)*0.5, 0.55), restarts after 2000ms delay while parachutes > 0.
+    // Animatable loop: snapTo(0f) happens AFTER the 2000ms delay (when pulse is already dark),
+    // so the reset jump is invisible; first cycle starts smoothly from 0f.
     val glowAnim = remember { Animatable(0f) }
-    val shouldPulse = parachutes > 0
     LaunchedEffect(shouldPulse) {
         if (shouldPulse) {
             while (true) {
-                glowAnim.snapTo(0f)
                 glowAnim.animateTo(1f, tween(3400, easing = LinearEasing))
                 delay(2000)
+                glowAnim.snapTo(0f)
             }
         } else {
             glowAnim.snapTo(0f)

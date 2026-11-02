@@ -143,7 +143,8 @@ Read-only analysis. No source code changes. Evidence from decompiled target (`an
 - **Target evidence:** `HomeActivity` (when `i3==0` / session just completed): `toolbarChutePill` card background animates from `colorSurfaceBright` to `blend(colorSurfaceBright, colorPrimaryContainer, 0.55)` over 3400ms, linear, with update listener `pow(0.5 - cos(value*2π)*0.5, 0.55)` (cosine pulse). On animation end, if still active, restarts after 2000ms delay (`H1` flag).
 - **Kaizenly:** `HomeShell.kt TopBar` parachute pill (right side of top bar, next to `KAIZENLY` wordmark) now pulses: `Animatable` + `LaunchedEffect` animates pill background from `surfaceBright` to `blend(surfaceBright, accent, 0.55)` over 3400ms `LinearEasing`, cosine pulse curve `pow(0.5 - cos(value*2π)*0.5, 0.55)`, restarts after 2000ms delay while `parachutes > 0`. Streak pill (left side) stays static, matching target.
 - **Color fix (2026-11-02):** Peak target color is `blend(surfaceBright, accent, 0.55)` (#9d5336 dark theme / #f9a07d light theme), NOT pure accent (#f47442). Glow stays muted at extreme instead of going too dark/bright — matches Blockit's `colorPrimaryContainer` blend at 0.55 factor.
-- **Device-verified:** pill color moves RGB(65,47,40) ↔ RGB(73,50,42) on CPH2159. Screenshots: `blockit-shots\glow-peak-1`, `glow-peak-2`.
+- **Device-verified:** pill color moves smoothly on CPH2159 (burst: RGB(139,76,51)→(66,48,41)→(50,41,38)→(60,45,40)). Screenshots: `blockit-shots\glow-burst-s-1` through `4`.
+- **Cold-start fix (2026-11-02):** `snapTo(0f)` moved to AFTER the 2000ms delay (when pulse is dark), so first cycle starts smoothly from 0f — no direct color jumps on app cold start.
 - **Status:** MISSING → **IMPLEMENTED (2026-11-02, device-verified)**.
 
 ### 12. Profile chip enter (account capsule)
