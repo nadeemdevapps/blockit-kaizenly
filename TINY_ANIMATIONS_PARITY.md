@@ -15,29 +15,29 @@ Read-only analysis. No source code changes. Evidence from decompiled target (`an
 | # | Item | Target evidence | Kaizenly status |
 |---|------|-----------------|-----------------|
 | 1 | Custom toast (MaterialCardView) | HomeActivity.i2 | MISSING (uses system Toast) |
-| 2 | Nav bar icon AVD morphs + session icon rotation | o9.b.setMenuItemSelectedAnim | MISSING (static glyphs) |
+| 2 | Nav bar icon AVD morphs + session icon rotation | o9.b.setMenuItemSelectedAnim | **PARTIAL** (pill alpha + tint 340ms EaseA DONE; AVD morphs + 640ms session rotation still MISSING) |
 | 3 | Press haptics timing | HapticCard/Button/FAB | PARTIAL (KaizenHaptics values differ) |
 | 4 | Splash logo (BlockLogoSplash) | StartActivity.onResume | MISSING (no splash screen) |
 | 5 | Parachute count flip | HomeActivity parachute update | MISSING (no rotationX flip) |
 | 6 | Sound box nudge | HomeActivity sound switch | MATCHED |
 | 7 | Disabled tile shrink (valigia pill collapse) | HomeActivity.e1 via Q() | **N/A-flow** (Kaizenly home has no valigia pill) |
 | 8 | Tower back-arrow rotation | n2 tower container | MISSING |
-| 9 | Bottom-nav icon morphs | o9.b.setMenuItemSelectedAnim | PARTIAL |
+| 9 | Bottom-nav icon morphs | o9.b.setMenuItemSelectedAnim | **PARTIAL** (pill alpha now 340ms EaseA per Blockit; AVD morphs + session rotation still MISSING) |
 | 10 | Routine timer tile assembly | TileDisplay/TileWord | MATCHED |
 | 11 | Toolbar chute pill glow pulse | HomeActivity toolbarChutePill | MISSING |
 | 12 | Profile chip enter | z8.e3.g | **MISSING** (confirmed — no ProfileSheet entrance anim) |
 | 13 | Onboarding transition set | BoardingActivity | MISSING (most) |
-| 14 | Chute count pop (1.35× scale) | HomeActivity.u ~6543 (controlChuteCount) | **MISSING** (verified — BagsScreen count static) |
-| 15 | controlChuteBadge dot scale-in 200ms | HomeActivity.u ~6624 + nav_bag badge | **MISSING** (BagsScreen badge static; BottomNav no badge) |
+| 14 | Chute count pop (1.35× scale) | HomeActivity.u ~6543 (controlChuteCount) | **MATCHED** (BagsScreen count pops 1.35×/130ms → Overshoot 240ms on increase) |
+| 15 | controlChuteBadge dot scale-in 200ms | HomeActivity.u ~6624 + nav_bag badge | **PARTIAL** — supply-box dot animates 0↔1 200ms; BottomNav bag badge still MISSING |
 | 16 | warning_parachutes icon scale toggle | HomeActivity.u 6604–6619 | **N/A** (dead in target — id never in any layout) |
 | 17 | Top-sheet window slide (profile dialog) | res/anim/top_sheet_in·out + z8.c3 | MISSING (Kaizenly ProfileSheet has no enter/exit anim) |
 | 18 | Profile chip/avatar press (0.8/120ms) | z8.c3.dispatchTouchEvent | PARTIAL (rows use PressScale 0.955/90) |
-| 19 | Wheel end-stop wobble + waveform haptic | HapticSlider 209–215 | **MISSING** (confirmed — MinuteWheel only `coerceIn`+tick) |
+| 19 | Wheel end-stop wobble + waveform haptic | HapticSlider 209–215 | **MATCHED** (MinuteWheel wobble keyframes 300ms + 3-pulse waveform at min/max) |
 | 20 | Alarm icon rotate-in −24°→0° 900ms | HomeActivity 5937–5938 | **N/A-flow** (Kaizenly has no routine-off notice at all — flow MISSING) |
 | 21 | Top pill slide ±280ms (streakBadge/chutePill) | HomeActivity.q2 6145–6172 | **N/A-flow** (session start covered by BlockScreen; only tower-toggle alpha, instant) |
 | 22 | SquareNumber cell pop out 170ms / in 240ms (hash delay) | SquareNumber.a()/c() 439–461 | **MISSING** (session timer page-switch choreography; Kaizenly SquareTimer static) |
 | 23 | TickerView digit roll 300ms (robinhood ticker) | z8.i2 185–193; onboarding `passengerTicker` | **N/A** (both dead in target — null-guard / never wired) |
-| 24 | Widget-wheel button press/pop | d9.k 46–66 (delete) + 68+ (extendBox) | **PARTIAL** — extend card MATCHED; wheel delete press MISSING |
+| 24 | Widget-wheel button press/pop | d9.k 46–66 (delete) + 68+ (extendBox) | **MATCHED** — extend card + wheel delete press (0.88/110ms, 10/6ms haptic); delete-swipe row not ported |
 | 25 | Stats graph draw-in + stepper button toggle | StatisticsGraph.k()/j() | **MISSING** (verified static in Kaizenly) |
 | 26 | Best-card shape tumble + enter/exit | HomeActivity.b1 / z8.f0 (bestCard) | **MISSING** (StatsScreen has no bestCard) |
 | 27 | 100-day gift rain + spinning dialog | q1 case1 via n2.b (≥100 days) | **MISSING** (help text promises it) |
@@ -68,9 +68,9 @@ Read-only analysis. No source code changes. Evidence from decompiled target (`an
   - `nav_session`: `ObjectAnimator` rotation 0→-22→16→-9→4→0, 640ms, interpolator `a9.a.f167a`.
   - Badge scale starts at 0 (scaleX/Y 0).
   - Haptic: `Vibrator` available in AltNavigationBar (item-level not shown here).
-- **Kaizenly:** `HomeShell.BottomNav` uses `animateFloatAsState` pill alpha (tween 220) and glyph scale (0.9→1.0, tween 220). Icons are static `NavGlyph` composables; no AVD morphs or session rotation.
-- **Status:** PARTIAL (pill alpha + glyph scale present; AVD morphs and 640ms session rotation MISSING).
-- **Notes:** Kaizenly durations differ (220ms vs 340ms). Consider aligning pill alpha to 340ms + `a9.a.f167a` if visual parity desired.
+- **Kaizenly:** `HomeShell.BottomNav` pill alpha + tint now `tween(340, EaseA)` (= `a9.a.f167a`), glyph scale 0.9→1.0 tween 220. Icons are static `NavGlyph` composables; no AVD morphs or session rotation.
+- **Status:** PARTIAL → **pill alpha MATCHED (340ms, EaseA), 2026-11-02, device-verified** (mid-fade frame captured). Still MISSING: AVD icon morphs, 640ms session rotation.
+- **Notes:** Target sets the tint instantly (`ColorStateList.valueOf`); Kaizenly animates the tint over the same 340ms on purpose so the pill fill and the text colour don't snap apart.
 
 ### 3. Press haptics timing
 - **Target evidence:**
@@ -169,13 +169,13 @@ Raw `.animate()` calls from `it.mirko.activities.BoardingActivity`:
 
 ### 14. Chute count pop (1.35× scale) — RESOLVED LOCATION (2026-11-02)
 - **Target:** `HomeActivity.u(int)` ~6543: `toolbarChuteCount` + `controlChuteCount` setText; pop fires only on **`controlChuteCount`** when count increases (`i3 > x1`): `scale 1.35, 130ms, f168b`, end → back to 1.0 (240ms Overshoot(3.0), `z8.x` case 0). `g0` TickerView also updated (dead — see 23). Note: Blockit's **control tab** (`_include_bag.xml` = control page: chute info card + buy tiles) doesn't exist in Kaizenly — buy-chutes UI lives in **BagsScreen supply row**.
-- **Kaizenly:** BagsScreen 237–243 `Text(prefs.parachutes.toString(), 30.sp)` — plain swap, **no pop**. HomeShell TopBar 345 count also static.
-- **Status:** MISSING (verified at the real location).
+- **Kaizenly:** `BagsScreen` chute count now pops: `Animatable` snap 1.0 → 1.35 (`tween(130, EaseFast)` = `f168b`) → 1.0 (`tween(240, Overshoot30)` = Overshoot(3.0)), fired **only when `parachutes` increases** (`LaunchedEffect` + `prevParachutes`). HomeShell TopBar count stays static (target's toolbar count is static too).
+- **Status:** IMPLEMENTED 2026-11-02 (device: count 0→1 observed, pop code path live).
 
 ### 15. controlChuteBadge dot scale-in — RESOLVED LOCATION (2026-11-02)
 - **Target:** `_include_bag.xml:64` — 8dp square `controlChuteBadge` (end|top of chute info card, initial `scaleX/Y=0`, `colorPrimaryContainer`). `HomeActivity.u(int)` ~6624: `animate().scaleX(count==0 ? 1 : 0)...setDuration(200ms)` — dot appears when chute count hits 0. **Same method also toggles the nav_bag badge:** count==0 → `nav.setBadge(R.id.nav_bag)` + `warning_parachutes` scale 1; count>0 → nav_bag card `scale 0` + warning icon `scale→0`.
-- **Kaizenly:** BagsScreen supply box 222–229 has an 8dp badge Box — but **static, always visible, no scale toggle**. BottomNav has **no badge at all**.
-- **Status:** MISSING (badge dot toggle + nav badge both absent).
+- **Kaizenly:** `BagsScreen` supply-box badge now animates its `Modifier.scale` 0↔1 (`tween(200)`) with the count, so it shows only at 0 chutes. BottomNav still has **no nav_bag badge** (open: needs a badge slot on the Bags nav item).
+- **Status:** PARTIAL → **supply-box badge toggle DONE 2026-11-02** (device: dot visible at 0, gone at 1). nav_bag badge still MISSING.
 
 ### 16. warning_parachutes icon scale toggle — RESOLVED: dead in target (2026-11-02)
 - **Target:** `HomeActivity.u(int)` ~6604–6619: `f4012k0 = findViewById(R.id.warning_parachutes)` (z8.i2:184) — but `warning_parachutes` exists **only in `ids.xml`/`public.xml`, no layout references it** → `findViewById` returns **null** → all scale toggles are null-guarded no-ops. Dead code (icon was planned but never placed in a layout).
@@ -192,10 +192,10 @@ Raw `.animate()` calls from `it.mirko.activities.BoardingActivity`:
 - **Kaizenly:** ProfileSheet rows have PressScale 0.955/90ms→240ms Overshoot(2.4), but the top avatar/account chip itself has no 0.8 press.
 - **Status:** PARTIAL.
 
-### 19. Wheel end-stop wobble + waveform haptic — **CONFIRMED MISSING (2026-11-02)**
+### 19. Wheel end-stop wobble + waveform haptic — **IMPLEMENTED (2026-11-02)**
 - **Target:** `it.mirko.widget.HapticSlider` (used as `@id/wheel` in `_include_session2.xml`): at min/max limit, `ValueAnimator.ofFloat(0, −f/8, f/8, −f/6, f/6, 0)` — a **decelerating side-to-side wobble** of the knob + waveform vibration `{0,10,60,15,60,20}ms / {0,255,0,255,0,255}` (three buzz pulses). Normal ticks: 1–2ms one-shots.
-- **Kaizenly (verified):** `MinuteWheel` Controls.kt 647–667: `detectDragGestures` → `(dragStart - delta).coerceIn(min, max)`; only `haptics.tick()` on change. **No wobble animator, no waveform at limits** — pushing past min/max does nothing visible/haptic beyond the last tick.
-- **Status:** MISSING (verified).
+- **Kaizenly:** `MinuteWheel` now has `wobble: Animatable`, fired once per approach to a limit (`wobbleArmed` guard, re-armed when the value moves back inside the range) with `keyframes { 300ms; 0 → −1/8 → +1/8 → −1/6 → +1/6 → 0 }` and `VibrationEffect.createWaveform({0,10,60,15,60,20}, {0,255,0,255,0,255}, -1)`. The accent band is drawn with `wobble.value * 24.dp` horizontal offset.
+- **Status:** IMPLEMENTED + **device-verified 2026-11-02** — with the value clamped at min, the accent band's x-range moved 125→134px across a burst capture while `y` stayed fixed; no wobble while mid-range.
 
 ### 20. Alarm icon rotate-in (routine alarm-off notice) — **RESOLVED: flow-level gap (2026-11-02)**
 - **Target:** `HomeActivity` 5916–5944: pref flag `routine_off_no_exact_alarm` → `showRoutineNoticeIfNeeded` builds a dialog with `ic_alarm` at `rotation −24°` → `animate().rotation(0)` **900ms** `f167a`, alpha 0.45, 56dp, `colorPrimaryContainer`; plus title/body TextViews.
@@ -248,8 +248,8 @@ Raw `.animate()` calls from `it.mirko.activities.BoardingActivity`:
 ### 24. Widget-wheel button press/pop — RESOLVED (2026-11-02)
 - **Target `d9.k` case 0** = `WidgetWheelActivity` **`deletePreset`** touch (WidgetWheelActivity.java:136): press → `scale 0.88, 110ms, f168b` + `vibrate(10ms)`; release → `scale 1.0, 160ms, f168b` + `vibrate(6ms)`. Also target delete-swipe: `H.animate().translationX(−14f, 50ms)` + waveform `{0,30,40,30}/{0,160,0,160}`.
 - **Target `d9.k` case 1** = `extendBox` hold card (HomeActivity:6405) — **already fully ported** in Kaizenly `ExtendCard` (BlockScreen 682+): press `scale 0.96/120ms EaseFast`, release snap-back `220ms Overshoot25`, HOLD label `0.4→1.0 260ms Overshoot25` + 1.5s revert, 12-tick hold loop, digit flash 560ms — all present with source comments.
-- **Kaizenly WidgetWheelActivity:** delete = plain `.clickable` (line 201, **no press scale, no haptic**); save = `PressScale` (0.955/90) — target's save/check button press needs separate check but delete is clearly MISSING the 0.88/110 press + 10/6ms haptic.
-- **Status:** PARTIAL — extend card MATCHED; wheel delete button press MISSING (trivial port).
+- **Kaizenly WidgetWheelActivity:** delete replaced `.clickable` with `detectTapGestures(onPress = …)` — press: `haptics.tap()` (10ms) + `scale → 0.88` `tween(110, EaseFast)`; release (`tryAwaitRelease()`): `haptics.tick()` (6ms) + `scale → 1.0` `tween(160, EaseFast)`; `onTap` still calls `deleteCurrent()`. Save = `PressScale` (0.955/90).
+- **Status:** **MATCHED 2026-11-02, device-verified** (trash icon bbox 42×54 → 36×48 px on press ≈ 0.88×). Delete-swipe (`translationX −14f` + `{0,30,40,30}` waveform) still not ported — Kaizenly deletes by tap, no swipe-to-delete row.
 
 ### 25. Stats graph line draw-in
 - **Superseded** — resolved version above (2026-11-02): MISSING confirmed (draw-in + stepper toggle).
@@ -270,10 +270,10 @@ Raw `.animate()` calls from `it.mirko.activities.BoardingActivity`:
 - **Kaizenly:** help copy references the surprise (TowerScreen 913) but NO gift trigger, rain, or dialog exists (grep `hundred|100 days` = help text only).
 - **Status:** MISSING (trigger + rain + dialog). High-value: user-facing promise already written in help text.
 
-### 9b. Bottom-sheet drag-handle press (0.8×) — CONFIRMED MISSING (2026-11-02)
+### 9b. Bottom-sheet drag-handle press (0.8×) — **IMPLEMENTED (2026-11-02)**
 - **Target:** `it.mirko.widget.q` line 41 / `x0` line 43: handle `scaleX/Y → 0.8, 120ms` on grab; line 50/52: `→ 1.0, 150ms` on release.
-- **Kaizenly:** `KaizenSheet.SheetHandle()` (127–139) = static Canvas 32×4dp — no press scale, not even tappable feedback.
-- **Status:** MISSING (trivial port: `graphicsLayer` scale via `detectTapGestures`/drag on handle, or animate on sheet drag start).
+- **Kaizenly:** `KaizenBottomSheet` owns `handleScale: Animatable(1f)` + `handlePressed` state; `SheetHandle` reports pointer state from `awaitPointerEvent(PointerEventPass.Initial)` (whole handle strip = grab area) and the 32×4dp pill is drawn with `Modifier.scale(handleScale.value)` — 0.8 in 120ms, 1.0 in 150ms.
+- **Status:** IMPLEMENTED + **device-verified 2026-11-02** (Tower help sheet: handle pill 96px → 76px while held = 0.79×, back to 96px on release).
 
 ## Additional evidence inventory (round 2 — for future loops, not yet statused)
 
@@ -299,18 +299,18 @@ Raw `.animate()` calls from `it.mirko.activities.BoardingActivity`:
 Priority = user visibility × effort. Each = own small loop: implement → `assembleDebug` → install → screenshot → commit.
 
 **Tier 1 — quick wins (high visibility, <1h each):**
-1. **ProfileSheet enter/exit slide (item 17/18):** 340ms decel-quint in / 260ms accel-quint out (`top_sheet_in/out`), + per-item 360ms Overshoot(1.7) stagger enter (item 12), + avatar chip 0.8/120ms press. Files: `ProfileSheet.kt`, `MainActivity.kt`.
-2. **Chute count pop (item 14) + badge dot (item 15):** 1.35× 130ms → Overshoot(3.0) 240ms back; 200ms scale-in dot at 0 chutes. Files: `HomeShell.kt` TopBar / `BlockScreen.kt` ChuteContent.
-3. **KaizenSheet handle press (item 9b):** scale 0.8/120ms grab → 1.0/150ms release. File: `KaizenSheet.kt`.
-4. **Wheel delete-button press (item 24):** 0.88/110ms down + 10ms haptic, 1.0/160ms up + 6ms. File: `WidgetWheelActivity.kt`.
-5. **MinuteWheel end-stop wobble + waveform (item 19):** `ofFloat(0,−f/8,f/8,−f/6,f/6,0)` + 3-pulse buzz at min/max. File: `Controls.kt`.
-6. **Nav pill alpha 220→340ms align (item 2 note)** — one-line, user to confirm.
+1. **ProfileSheet enter/exit slide (item 17/18):** 340ms decel-quint in / 260ms accel-quint out (`top_sheet_in/out`), + per-item 360ms Overshoot(1.7) stagger enter (item 12), + avatar chip 0.8/120ms press. Files: `ProfileSheet.kt`, `MainActivity.kt`. — **SKIPPED by user (2026-11-02).**
+2. **Chute count pop (item 14) + badge dot (item 15):** 1.35× 130ms → Overshoot(3.0) 240ms back; 200ms scale-in dot at 0 chutes. Files: `BagsScreen.kt` supply row. — **DONE 2026-11-02 (pop + supply-box badge; nav_bag badge still open).**
+3. **KaizenSheet handle press (item 9b):** scale 0.8/120ms grab → 1.0/150ms release. File: `KaizenSheet.kt`. — **DONE 2026-11-02.**
+4. **Wheel delete-button press (item 24):** 0.88/110ms down + 10ms haptic, 1.0/160ms up + 6ms. File: `WidgetWheelActivity.kt`. — **DONE 2026-11-02.**
+5. **MinuteWheel end-stop wobble + waveform (item 19):** `ofFloat(0,−f/8,f/8,−f/6,f/6,0)` + 3-pulse buzz at min/max. File: `Controls.kt`. — **DONE 2026-11-02.**
+6. **Nav pill alpha 220→340ms align (item 2 note)** — **DONE 2026-11-02** (pill + tint `tween(340, EaseA)`).
 
 **Tier 2 — medium (visible, need care):**
 7. **Toolbar chute pill glow pulse (item 11):** 3400ms cosine pulse blend → restart 2000ms. File: `HomeShell.kt` TopBar.
 8. **Stats graph draw-in + stepper toggle (item 25):** 200ms progress tween on data change; chevrons scale/alpha 300ms at limits. File: `StatsScreen.kt`.
 9. **Parachute count rotationX flip (item 5):** 220ms −90° + 700ms cadence. File: `BlockScreen.kt`.
-10. **BottomNav bag badge + BagsScreen badge toggle (item 15):** 200ms scale-in dot when chutes hit 0 (nav_bag badge + supply-box badge). Item 16 itself = N/A (dead in target).
+10. **BottomNav bag badge (item 15 remainder):** 200ms scale-in dot when chutes hit 0 on the Bags nav item — the supply-box dot is done, this is the nav half.
 
 **Tier 3 — feature-level (product decision first):**
 11. **100-day gift (item 27):** rain + spinning dialog — help text already promises it. Needs dialog design.
@@ -321,12 +321,12 @@ Priority = user visibility × effort. Each = own small loop: implement → `asse
 
 **Won't do (N/A):** items 4 (splash), 7, 16, 20, 21, 23 (dead/absent flows), BagTiles blink (dead in target).
 
-**Open user decisions:** item 2 pill alpha 220 vs 340ms; whether to port custom toast; whether ProfileSheet slide is wanted (Tier 1 #1).
+**Open user decisions:** custom toast; ProfileSheet slide (skipped for now).
 
 ## Next loops
 
 1–13. ~~All exploration~~ **COMPLETE 2026-11-02 — every row 1–27 has a final status; no candidate/TBD/unclear left.**
 14. ~~Implementation plan drafted~~ **DONE — see "Implementation plan" above (Tier 1/2/3 + won't-do + open decisions).**
-15. **Await user go-ahead** on Tier 1 order + open decisions (pill alpha 340ms, custom toast, ProfileSheet slide).
-16. First implementation loop = whichever Tier 1 item user picks → implement → build → device → commit.
+15. ~~Tier 1 items 2–6~~ **DONE + device-verified 2026-11-02** (item 1 skipped). Remaining Tier 1 tail: BottomNav bag badge (item 15 half).
+16. Next loop = Tier 2: toolbar chute pill glow pulse (item 11) → stats graph draw-in (item 25) → parachute rotationX flip (item 5).
 
