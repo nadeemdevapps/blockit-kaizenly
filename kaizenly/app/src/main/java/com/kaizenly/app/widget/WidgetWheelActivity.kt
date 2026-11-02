@@ -215,7 +215,8 @@ private fun WidgetWheelPanel(widgetId: Int, editIndex: Int, onClose: () -> Unit)
                                     onPress = {
                                         if (hapticsEnabled) haptics.tap() // 10ms
                                         deleteScope.launch { deleteScale.animateTo(0.88f, tween(110, easing = EaseFast)) }
-                                        val released = tryAwaitRelease()
+                                        // Release: scale back + 6ms tick (Blockit vibrate(6)).
+                                        tryAwaitRelease()
                                         if (hapticsEnabled) haptics.tick() // 6ms
                                         deleteScope.launch { deleteScale.animateTo(1f, tween(160, easing = EaseFast)) }
                                     },
