@@ -70,6 +70,7 @@ private val InnerCorner = 12.dp
 fun SessionScreen(
     minutes: Int,
     onMinutesChange: (Int) -> Unit,
+    onPresetMinutesChange: (Int) -> Unit,
     customEditor: Boolean,
     onOpenCustom: () -> Unit,
     premium: Boolean,
@@ -135,7 +136,7 @@ fun SessionScreen(
                             minutes = minutes,
                             customEditor = customEditor,
                             premium = premium,
-                            onMinutesChange = onMinutesChange,
+                            onPresetMinutesChange = onPresetMinutesChange,
                             onOpenCustom = onOpenCustom
                         )
                     }
@@ -311,7 +312,7 @@ private fun PresetGrid(
     minutes: Int,
     customEditor: Boolean,
     premium: Boolean,
-    onMinutesChange: (Int) -> Unit,
+    onPresetMinutesChange: (Int) -> Unit,
     onOpenCustom: () -> Unit,
 ) {
     val haptics = rememberKaizenHaptics()
@@ -319,7 +320,7 @@ private fun PresetGrid(
 
     fun pick(value: Int) {
         if (hapticsEnabled) haptics.tap()
-        onMinutesChange(value)
+        onPresetMinutesChange(value)
     }
 
     Column(Modifier.fillMaxSize()) {

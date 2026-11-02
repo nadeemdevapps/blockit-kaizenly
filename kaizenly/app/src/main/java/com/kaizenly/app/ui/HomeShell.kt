@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -38,6 +39,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -76,9 +78,13 @@ import com.kaizenly.app.ui.screens.SessionScreen
 import com.kaizenly.app.ui.screens.StatsScreen
 import com.kaizenly.app.ui.screens.TowerScreen
 import com.kaizenly.app.ui.theme.EaseA
+import com.kaizenly.app.ui.theme.EaseFast
 import com.kaizenly.app.ui.theme.LocalKaizenColors
 import com.kaizenly.app.ui.theme.LocalKaizenHaptics
 import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 @Composable
 fun HomeShell(
@@ -99,6 +105,7 @@ fun HomeShell(
     val context = LocalContext.current
     val haptics = rememberKaizenHaptics()
     val hapticsEnabled = LocalKaizenHaptics.current
+    val currentHapticsEnabled by rememberUpdatedState(hapticsEnabled)
     val scope = rememberCoroutineScope()
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -112,9 +119,42 @@ fun HomeShell(
     }
 
     var minutes by rememberSaveable { mutableIntStateOf(initialMinutes ?: 45) }
+    var presetAnimationRequest by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var presetAnimationId by remember { mutableIntStateOf(0) }
     // The preset widget opens the app with its timer; apply it when it changes.
     LaunchedEffect(initialMinutes) {
         if (initialMinutes != null && initialMinutes in 1..720) minutes = initialMinutes
+    }
+    LaunchedEffect(presetAnimationRequest) {
+        val request = presetAnimationRequest ?: return@LaunchedEffect
+        val (target, requestId) = request
+        val start = minutes
+        if (start != target) {
+            val duration = maxOf(1000, (abs(target - start) % 720) * 10)
+            var lastMinute = start
+            var lastHapticAt = System.currentTimeMillis()
+            animate(
+                initialValue = start.toFloat(),
+                targetValue = target.toFloat(),
+                animationSpec = tween(duration, easing = EaseFast)
+            ) { value, _ ->
+                val next = value.roundToInt()
+                if (next != lastMinute) {
+                    val now = System.currentTimeMillis()
+                    val hapticDuration = sqrt((now - lastHapticAt) * 2.0)
+                        .toLong()
+                        .coerceIn(1L, 2L)
+                    if (currentHapticsEnabled) haptics.minuteStep(hapticDuration)
+                    lastMinute = next
+                    lastHapticAt = now
+                    minutes = next
+                }
+            }
+        }
+        if (presetAnimationRequest?.second == requestId) {
+            minutes = target
+            presetAnimationRequest = null
+        }
     }
     var customEditor by rememberSaveable { mutableStateOf(false) }
     var pendingStart by remember { mutableStateOf<Int?>(null) }
@@ -174,7 +214,16 @@ fun HomeShell(
             when (page) {
                 0 -> SessionScreen(
                     minutes = minutes,
-                    onMinutesChange = { minutes = it; customEditor = false },
+                    onMinutesChange = {
+                        presetAnimationRequest = null
+                        minutes = it
+                        customEditor = false
+                    },
+                    onPresetMinutesChange = {
+                        customEditor = false
+                        presetAnimationId += 1
+                        presetAnimationRequest = it to presetAnimationId
+                    },
                     customEditor = customEditor,
                     onOpenCustom = {
                         if (prefs.premium) {

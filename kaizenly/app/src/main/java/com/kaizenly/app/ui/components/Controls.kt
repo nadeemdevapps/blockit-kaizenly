@@ -91,7 +91,12 @@ class KaizenHaptics(private val context: Context) {
         val v = vibrator ?: return
         try {
             if (Build.VERSION.SDK_INT >= 26) {
-                v.vibrate(VibrationEffect.createOneShot(ms, amplitude.coerceIn(1, 255)))
+                val resolvedAmplitude = if (amplitude == VibrationEffect.DEFAULT_AMPLITUDE) {
+                    amplitude
+                } else {
+                    amplitude.coerceIn(1, 255)
+                }
+                v.vibrate(VibrationEffect.createOneShot(ms, resolvedAmplitude))
             } else {
                 @Suppress("DEPRECATION")
                 v.vibrate(ms)
@@ -106,6 +111,9 @@ class KaizenHaptics(private val context: Context) {
     fun press() = vibrate(8, VibrationEffect.DEFAULT_AMPLITUDE)
 
     fun tick() = vibrate(6, 60)
+    fun rotaryStep() = vibrate(8, VibrationEffect.DEFAULT_AMPLITUDE)
+    fun minuteStep(durationMs: Long) =
+        vibrate(durationMs.coerceIn(1L, 2L), VibrationEffect.DEFAULT_AMPLITUDE)
     fun success() = vibrate(24, 180)
     fun heavy() = vibrate(30, 240)
 

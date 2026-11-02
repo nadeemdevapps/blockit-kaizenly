@@ -1,6 +1,6 @@
 package com.kaizenly.app.ui.screens
 
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +66,7 @@ import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -91,6 +93,7 @@ fun StatsScreen(
     val c = LocalKaizenColors.current
     val context = LocalContext.current
     val hapticsEnabled = LocalKaizenHaptics.current
+    val currentHapticsEnabled by rememberUpdatedState(hapticsEnabled)
     val configuration = LocalConfiguration.current
     val squareHeight = (0.86f * configuration.screenWidthDp - 80f).coerceAtLeast(190f).dp
 
@@ -243,7 +246,7 @@ fun StatsScreen(
                     haptics = haptics,
                     onSelect = { index ->
                         if (index != selected) {
-                            if (hapticsEnabled) haptics.tick()
+                            if (currentHapticsEnabled) haptics.rotaryStep()
                             selected = index
                         }
                     },
@@ -390,13 +393,15 @@ private fun RotaryWheel(
     val c = LocalKaizenColors.current
     val safeCount = max(1, count)
     var fraction by remember { mutableFloatStateOf(0f) }
+    var isDragging by remember { mutableStateOf(false) }
 
-    LaunchedEffect(selected, safeCount) {
+    LaunchedEffect(selected, safeCount, isDragging) {
+        if (isDragging) return@LaunchedEffect
         val target = if (safeCount <= 1) 0f else selected.toFloat() / (safeCount - 1)
         androidx.compose.animation.core.animate(
             initialValue = fraction,
             targetValue = target,
-            animationSpec = tween(280, easing = FastOutSlowInEasing)
+            animationSpec = tween(280, easing = RotarySettleEasing)
         ) { value, _ -> fraction = value }
     }
 
@@ -432,12 +437,15 @@ private fun RotaryWheel(
                 var lastAngle = 0f
                 detectDragGestures(
                     onDragStart = { position ->
+                        isDragging = true
                         val cx = size.width / 2f
                         val cy = size.height / 2f
                         lastAngle = Math.toDegrees(
                             atan2((position.y - cy).toDouble(), (position.x - cx).toDouble())
                         ).toFloat()
-                    }
+                    },
+                    onDragEnd = { isDragging = false },
+                    onDragCancel = { isDragging = false }
                 ) { change, _ ->
                     change.consume()
                     val cx = size.width / 2f
@@ -500,6 +508,11 @@ private fun RotaryWheel(
             )
         )
     }
+}
+
+// Equivalent to Blockit's DecelerateInterpolator(1.6f) used when the rotary settles.
+private val RotarySettleEasing = Easing { fraction ->
+    1f - (1f - fraction).pow(3.2f)
 }
 
 // ---------------------------------------------------------------------- data
