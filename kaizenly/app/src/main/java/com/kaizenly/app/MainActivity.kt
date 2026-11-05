@@ -267,6 +267,9 @@ private fun KaizenlyRoot(
     // celebration is on screen and the flag change would be invisible.
     val celebrationPending = remember(lockState, revision) { prefs.celebrationPending }
     val showCelebration = !lockState.active && celebrationPending
+    // A 30-minute break pauses enforcement but keeps the session alive: the block
+    // screen steps aside for the normal home UI until the break runs out.
+    val blocking = lockState.active && !lockState.onBreak(now)
 
     KaizenlyTheme(themeMode = prefs.themeMode) {
         CompositionLocalProvider(LocalKaizenHaptics provides prefs.haptics) {
@@ -284,13 +287,16 @@ private fun KaizenlyRoot(
                         )
                     }
 
-                    lockState.active -> {
+                    blocking -> {
                         BackHandler { /* a running block is not dismissible */ }
                         BlockSessionScreen(
                             state = lockState,
                             now = now,
                             prefs = prefs,
                             onStopWithParachute = {
+                                revision++
+                            },
+                            onBreakStarted = {
                                 revision++
                             },
                             onExtend = { minutes ->

@@ -198,7 +198,10 @@ class AutoSessionReceiver : BroadcastReceiver() {
         if (prefs.routineEnabled(bag) && (bag == 0 || prefs.premium)) {
             if (!LockManager.isActive()) {
                 prefs.applyRoutineBag(bag)
-                LockManager.start(prefs.routineMinutes(bag), bag)
+                if (LockManager.start(prefs.routineMinutes(bag), bag)) {
+                    // Lets the break/exit logic honour the routine's fixed window.
+                    LockManager.markRoutine(bag)
+                }
             }
         }
         RoutineScheduler.rescheduleAll(context)

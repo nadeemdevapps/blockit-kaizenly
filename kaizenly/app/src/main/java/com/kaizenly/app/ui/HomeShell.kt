@@ -58,12 +58,18 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.snapshotFlow
 import com.kaizenly.app.core.Prefs
+import com.kaizenly.app.core.TimeUtils
 import com.kaizenly.app.data.SessionRepository
+import com.kaizenly.app.engine.LockManager
 import com.kaizenly.app.ui.components.BagGlyph
 import com.kaizenly.app.ui.components.ChuteToken
+import com.kaizenly.app.ui.components.KaizenBottomSheet
+import com.kaizenly.app.ui.components.SheetSecondaryButton
+import com.kaizenly.app.ui.components.SheetTitleBody
 import kotlin.math.cos
 import kotlin.math.PI
 import kotlin.math.pow
+import java.util.Locale
 import kotlinx.coroutines.delay
 import com.kaizenly.app.ui.components.GridGlyph
 import com.kaizenly.app.ui.components.KaizenHaptics
@@ -164,6 +170,22 @@ fun HomeShell(
     var towerPillBounds by remember { mutableStateOf<Rect?>(null) }
     val towerTransition = remember { Animatable(0f) }
 
+    // Break indicator lives in the header (routine tab only) while a session is paused.
+    val lockState by LockManager.state.collectAsState()
+    var breakNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var breakInfo by remember { mutableStateOf(false) }
+    LaunchedEffect(lockState.breakUntil) {
+        while (lockState.breakUntil > System.currentTimeMillis()) {
+            breakNow = System.currentTimeMillis()
+            delay(1000)
+        }
+        breakNow = System.currentTimeMillis()
+    }
+    val onBreak = lockState.onBreak(breakNow)
+    LaunchedEffect(onBreak) {
+        if (!onBreak) breakInfo = false
+    }
+
     LaunchedEffect(showTower, closingTower) {
         if (!showTower) return@LaunchedEffect
         if (closingTower) {
@@ -188,6 +210,12 @@ fun HomeShell(
             TopBar(
                 streak = streak,
                 parachutes = prefs.parachutes,
+                showStreak = tab != 2,
+                breakSecondsLeft = if (onBreak) lockState.breakSecondsLeft(breakNow) else 0L,
+                onBreakPill = {
+                    if (hapticsEnabled) haptics.tap()
+                    breakInfo = true
+                },
                 streakBadgeAlpha = if (showTower) 0f else 1f,
                 onStreakBounds = { streakBadgeBounds = it },
                 onStreak = {
@@ -308,6 +336,26 @@ fun HomeShell(
         )
     }
 
+    if (breakInfo) {
+        KaizenBottomSheet(visible = true, onDismiss = { breakInfo = false }) {
+            SheetTitleBody(
+                title = "On a break",
+                body = "The block is off. It comes back on its own when the break ends."
+            )
+            Spacer(Modifier.height(18.dp))
+            BreakStatRow("Block returns", TimeUtils.formatClock(lockState.breakUntil))
+            Spacer(Modifier.height(8.dp))
+            BreakStatRow(
+                "Session left",
+                TimeUtils.formatMinutes((lockState.remainingSeconds(breakNow) / 60L).toInt())
+            )
+            Spacer(Modifier.height(8.dp))
+            BreakStatRow("Parachutes used", "1")
+            Spacer(Modifier.height(18.dp))
+            SheetSecondaryButton("Close") { breakInfo = false }
+        }
+    }
+
     TowerScreen(
         visible = showTower,
         transitionProgress = towerTransition.value,
@@ -325,6 +373,9 @@ fun HomeShell(
 private fun TopBar(
     streak: Int,
     parachutes: Int,
+    showStreak: Boolean,
+    breakSecondsLeft: Long,
+    onBreakPill: () -> Unit,
     streakBadgeAlpha: Float,
     onStreakBounds: (Rect) -> Unit,
     onStreak: () -> Unit,
@@ -373,31 +424,65 @@ private fun TopBar(
             .height(60.dp)
             .padding(horizontal = 12.dp)
     ) {
-        Row(
-            Modifier
-                .align(Alignment.CenterStart)
-                .height(40.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .graphicsLayer { alpha = streakBadgeAlpha }
-                .background(c.surfaceBright)
-                .clickable { onStreak() }
-                .onGloballyPositioned { onStreakBounds(it.boundsInRoot()) }
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
+        if (showStreak) {
+            Row(
                 Modifier
-                    .size(10.dp)
-                    .clip(RoundedCornerShape(1.5.dp))
-                    .background(c.cream.copy(alpha = 0.6f))
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                streak.toString(),
-                color = c.cream,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
-            )
+                    .align(Alignment.CenterStart)
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .graphicsLayer { alpha = streakBadgeAlpha }
+                    .background(c.surfaceBright)
+                    .clickable { onStreak() }
+                    .onGloballyPositioned { onStreakBounds(it.boundsInRoot()) }
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier
+                        .size(10.dp)
+                        .clip(RoundedCornerShape(1.5.dp))
+                        .background(c.cream.copy(alpha = 0.6f))
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    streak.toString(),
+                    color = c.cream,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        } else if (breakSecondsLeft > 0L) {
+            // Same slot, same size as the streak badge, grows only as far as the text needs
+            // (the wordmark stays untouched). Routine tab only, while a session is paused.
+            Row(
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(c.accent)
+                    .clickable { onBreakPill() }
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier
+                        .size(10.dp)
+                        .clip(RoundedCornerShape(1.5.dp))
+                        .background(c.background.copy(alpha = 0.85f))
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    String.format(
+                        Locale.US,
+                        "%02d:%02d",
+                        breakSecondsLeft / 60L,
+                        breakSecondsLeft % 60L
+                    ),
+                    color = c.background,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
 
         PixelWordmark(
@@ -462,8 +547,26 @@ private fun TopBar(
     }
 }
 
-// ------------------------------------------------------------------ bottom nav
+// ------------------------------------------------------------------ break sheet
 
+/** Read-only line in the break status sheet. Deliberately not tappable. */
+@Composable
+private fun BreakStatRow(label: String, value: String) {
+    val c = LocalKaizenColors.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(c.surfaceBright)
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = c.creamVariant, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text(value, color = c.cream, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+// ------------------------------------------------------------------ bottom nav
 @Composable
 private fun BottomNav(tab: Int, onSelect: (Int) -> Unit) {
     val c = LocalKaizenColors.current

@@ -33,7 +33,7 @@ object OverlayController {
 
     fun update(context: Context, remainingSeconds: Long, allowedAppInForeground: Boolean) {
         appContext = context.applicationContext
-        if (!LockManager.isActive() || !Settings.canDrawOverlays(context) || !allowedAppInForeground) {
+        if (!LockManager.isEnforcing() || !Settings.canDrawOverlays(context) || !allowedAppInForeground) {
             hideAll()
             return
         }

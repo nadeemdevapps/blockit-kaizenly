@@ -100,11 +100,16 @@ class LockService : Service() {
             return
         }
         val state = LockManager.state.value
-        val remaining = state.remainingSeconds()
-        updateNotification(remaining)
+        val now = System.currentTimeMillis()
+        val breakLeft = state.breakUntil - now
+        if (breakLeft > 0L) {
+            updateBreakNotification(breakLeft / 1000L)
+        } else {
+            updateNotification(state.remainingSeconds(now))
+        }
         val allowedAppInForeground =
             BlockAccessibilityService.instance?.isAllowedAppForeground() == true
-        OverlayController.update(this, remaining, allowedAppInForeground)
+        OverlayController.update(this, state.remainingSeconds(now), allowedAppInForeground)
         guardianTick()
     }
 
@@ -123,7 +128,7 @@ class LockService : Service() {
      * UsageStats and the device-admin lock. In-call modes are exempt.
      */
     private fun guardianTick() {
-        if (!LockManager.isActive()) return
+        if (!LockManager.isEnforcing()) return
         if (BlockAccessibilityService.instance != null) {
             guardianFailures = 0
             return
@@ -252,6 +257,39 @@ class LockService : Service() {
         try {
             val nm = getSystemService(NotificationManager::class.java)
             nm.notify(NOTIFICATION_ID, buildNotification(remainingSeconds))
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** While the user is on a break the notification shows the time until the block returns. */
+    private fun updateBreakNotification(secondsLeft: Long) {
+        try {
+            val nm = getSystemService(NotificationManager::class.java)
+            val open = PendingIntent.getActivity(
+                this,
+                0,
+                Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_kaizenly)
+                .setContentTitle(getString(R.string.notif_session_break_title))
+                .setContentText(
+                    getString(
+                        R.string.notif_session_break_text,
+                        TimeUtils.formatDuration(secondsLeft)
+                    )
+                )
+                .setContentIntent(open)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setShowWhen(false)
+                .setCategory(NotificationCompat.CATEGORY_SERVICE)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .build()
+            nm.notify(NOTIFICATION_ID, notification)
         } catch (_: Throwable) {
         }
     }

@@ -75,14 +75,19 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kaizenly.app.core.Prefs
+import com.kaizenly.app.core.TimeUtils
 import com.kaizenly.app.data.SessionRepository
 import com.kaizenly.app.engine.LockManager
 import com.kaizenly.app.engine.LockState
 import com.kaizenly.app.engine.Soundscape
 import com.kaizenly.app.ui.components.BagGlyph
 import com.kaizenly.app.ui.components.BlockCard
+import com.kaizenly.app.ui.components.KaizenBottomSheet
 import com.kaizenly.app.ui.components.ParachuteGlyph
 import com.kaizenly.app.ui.components.PixelWordmark
+import com.kaizenly.app.ui.components.PressScale
+import com.kaizenly.app.ui.components.SheetSecondaryButton
+import com.kaizenly.app.ui.components.SheetTitleBody
 import com.kaizenly.app.ui.components.rememberKaizenHaptics
 import com.kaizenly.app.ui.graphics.AppIconLoader
 import com.kaizenly.app.ui.theme.LocalKaizenColors
@@ -132,6 +137,7 @@ fun BlockSessionScreen(
     now: Long,
     prefs: Prefs,
     onStopWithParachute: () -> Unit,
+    onBreakStarted: () -> Unit,
     onExtend: (Int) -> Unit,
 ) {
     val c = LocalKaizenColors.current
@@ -148,6 +154,9 @@ fun BlockSessionScreen(
     var extended by remember { mutableIntStateOf(prefs.extendedMinutes) }
     var soundsLocked by remember { mutableStateOf(false) }
     var bagInfo by remember { mutableStateOf(false) }
+    // Slide-to-exit choice: 30-minute break (1 chute) or leave for good (scaled cost).
+    var exitSheet by remember { mutableStateOf(false) }
+    var exitCost by remember { mutableIntStateOf(2) }
     val infoAlpha = remember { Animatable(0f) }
     val infoShift = remember { Animatable(24f) }
 
@@ -168,8 +177,9 @@ fun BlockSessionScreen(
     var secDy by remember { mutableFloatStateOf(0f) }
 
     // T(): the 3 s idle timer restarts on every user interaction.
-    LaunchedEffect(touchTick) {
+    LaunchedEffect(touchTick, exitSheet) {
         idle = false
+        if (exitSheet) return@LaunchedEffect
         delay(3000)
         idle = true
     }
@@ -438,8 +448,18 @@ fun BlockSessionScreen(
                     if (prefs.parachutes <= 0) {
                         nudgeChute(true)
                     } else {
-                        LockManager.stop(completed = false, parachute = true)
-                        if (prefs.consumeParachute()) onStopWithParachute() else nudgeChute(true)
+                        val msLeft = (state.endAt - System.currentTimeMillis()).coerceAtLeast(0L)
+                        if (msLeft > LockManager.BREAK_SHEET_THRESHOLD_MS) {
+                            // More than 30 minutes left: ask between a short break and a
+                            // full exit whose cost grows with the time thrown away.
+                            exitCost = LockManager.fullExitCost(msLeft)
+                            exitSheet = true
+                        } else if (prefs.consumeParachute()) {
+                            LockManager.stop(completed = false, parachute = true)
+                            onStopWithParachute()
+                        } else {
+                            nudgeChute(true)
+                        }
                     }
                 },
                 modifier = Modifier
@@ -515,6 +535,113 @@ fun BlockSessionScreen(
                 }
             }
         )
+    }
+
+    // Slide-to-exit choice, only when more than 30 minutes are left: a cheap short
+    // break (session survives, clock freezes) or a full exit whose cost grows with
+    // the time the user throws away.
+    if (exitSheet) {
+        val msLeft = (state.endAt - now).coerceAtLeast(0L)
+        val leftLabel = TimeUtils.formatMinutes((msLeft / 60_000L).toInt().coerceAtLeast(1))
+        val breakEnd = if (state.routine) {
+            minOf(now + LockManager.BREAK_MS, state.endAt)
+        } else {
+            now + LockManager.BREAK_MS
+        }
+        val endsWithRoutine = state.routine && breakEnd >= state.endAt
+        val breakBody = if (endsWithRoutine) {
+            "1 parachute · this routine closes at ${TimeUtils.formatClock(state.endAt)}, " +
+                "so the block will not come back"
+        } else {
+            "1 parachute · the block returns at ${TimeUtils.formatClock(breakEnd)} " +
+                "and the clock waits for you"
+        }
+        KaizenBottomSheet(visible = true, onDismiss = { exitSheet = false }) {
+            SheetTitleBody(
+                title = "Leave the block?",
+                body = "$leftLabel left in this session. Step out for half an hour, " +
+                    "or end it for good."
+            )
+            Spacer(Modifier.height(18.dp))
+            ExitChoice(
+                title = "Take a 30-minute break",
+                body = breakBody,
+                enabled = prefs.parachutes >= 1,
+                accent = true,
+                onClick = {
+                    if (LockManager.startBreak()) {
+                        exitSheet = false
+                        onBreakStarted()
+                    } else {
+                        nudgeChute(true)
+                    }
+                }
+            )
+            Spacer(Modifier.height(8.dp))
+            ExitChoice(
+                title = "End the session",
+                body = if (prefs.parachutes >= exitCost) {
+                    "$exitCost parachutes · this block never comes back"
+                } else {
+                    "Needs $exitCost parachutes · you have ${prefs.parachutes}"
+                },
+                enabled = prefs.parachutes >= exitCost,
+                accent = false,
+                onClick = {
+                    if (prefs.parachutes >= exitCost) {
+                        prefs.parachutes = prefs.parachutes - exitCost
+                        exitSheet = false
+                        LockManager.stop(completed = false, parachute = true)
+                        onStopWithParachute()
+                    } else {
+                        nudgeChute(true)
+                    }
+                }
+            )
+            Spacer(Modifier.height(6.dp))
+            SheetSecondaryButton("Keep going") { exitSheet = false }
+        }
+    }
+}
+
+/**
+ * One row of the leave-the-block sheet: bold title, small body, filled surface.
+ * Disabled rows stay visible (so the cost is legible) but cannot be tapped.
+ */
+@Composable
+private fun ExitChoice(
+    title: String,
+    body: String,
+    enabled: Boolean,
+    accent: Boolean,
+    onClick: () -> Unit,
+) {
+    val c = LocalKaizenColors.current
+    PressScale(
+        onClick = if (enabled) onClick else null
+    ) { pressModifier ->
+        Column(
+            pressModifier
+                .fillMaxWidth()
+                .alpha(if (enabled) 1f else 0.45f)
+                .clip(RoundedCornerShape(18.dp))
+                .background(if (accent) c.accent.copy(alpha = 0.16f) else c.surfaceBright)
+                .padding(horizontal = 18.dp, vertical = 14.dp)
+        ) {
+            Text(
+                title,
+                color = if (accent) c.accent else c.cream,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                body,
+                color = c.creamVariant,
+                fontSize = 12.sp,
+                lineHeight = 16.sp
+            )
+        }
     }
 }
 

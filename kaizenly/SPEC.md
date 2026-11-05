@@ -290,3 +290,26 @@ A future release workflow decodes ``SIGNING_KEYSTORE`` into a file, sets
 ``versionCode`` (integer, must increase) and ``versionName`` live in
 ``app/build.gradle.kts`` -> ``defaultConfig``. Bump both before every release
 (local or CI); ``build-release.ps1`` accepts ``-Version 1.1.0`` and bumps them.
+
+---
+
+## 14. Kaizenly-only behaviour (deliberately NOT from blockit)
+
+Everything above reproduces blockit 2.2.7. This section records behaviour that we designed
+ourselves, so a future parity pass does not delete it for "having no source reference".
+
+### 14.1 Session break + scaled exit
+
+| Rule | Value |
+|---|---|
+| Sheet trigger | slide-to-exit while **> 30 min** remain |
+| Break | fixed 30 min, costs **1** parachute, session survives |
+| Break clock | manual session: frozen, `endAt += 30 min` on resume; routine session: keeps running, the break is clamped to the routine end |
+| Full exit | costs `1 + ceil(remaining hours)` parachutes (min 2: 31–60 min → 2, 2 h → 3, 4 h → 5) |
+| Break indicator | header slot on the **routine tab only** (streak badge hidden there, accent countdown pill in its place), read-only sheet, no resume action |
+| Enforcement | off during a break (`LockManager.isEnforcing()`), on again when it ends |
+| Stats | break minutes are excluded from `actualSeconds` and celebration minutes |
+
+blockit's own model (one parachute, session gone) is unchanged wherever the sheet does not apply.
+
+Full design, rationale, edge cases and file map: [`../SESSION_BREAK_FEATURE.md`](../SESSION_BREAK_FEATURE.md).

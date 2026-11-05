@@ -139,6 +139,26 @@ class Prefs private constructor(context: Context) {
         get() = sp.getBoolean(K_SESSION_PARACHUTE, false)
         set(value) = sp.edit().putBoolean(K_SESSION_PARACHUTE, value).apply()
 
+    /** Epoch ms when the current 30-minute break ends (0 = the session is not paused). */
+    var sessionBreakUntil: Long
+        get() = sp.getLong(K_SESSION_BREAK_UNTIL, 0L)
+        set(value) = sp.edit().putLong(K_SESSION_BREAK_UNTIL, value).apply()
+
+    /** Remaining session millis frozen when the break started (manual sessions). */
+    var sessionBreakRemainingMs: Long
+        get() = sp.getLong(K_SESSION_BREAK_REMAINING, 0L)
+        set(value) = sp.edit().putLong(K_SESSION_BREAK_REMAINING, value).apply()
+
+    /** Total break millis used by the current session, so stats skip the paused time. */
+    var sessionBreakTotalMs: Long
+        get() = sp.getLong(K_SESSION_BREAK_TOTAL, 0L)
+        set(value) = sp.edit().putLong(K_SESSION_BREAK_TOTAL, value).apply()
+
+    /** Routine index that started the live session, -1 when the user started it from home. */
+    var sessionRoutineBag: Int
+        get() = sp.getInt(K_SESSION_ROUTINE, -1)
+        set(value) = sp.edit().putInt(K_SESSION_ROUTINE, value).apply()
+
     // ---------------------------------------------------------------- premium
 
     var premium: Boolean
@@ -366,6 +386,10 @@ class Prefs private constructor(context: Context) {
         private const val K_SESSION_LEG_END = "session_leg_end_at"
         private const val K_SESSION_SECONDS = "session_seconds_to_end"
         private const val K_SESSION_PARACHUTE = "session_used_parachute"
+        private const val K_SESSION_BREAK_UNTIL = "session_break_until"
+        private const val K_SESSION_BREAK_REMAINING = "session_break_remaining_ms"
+        private const val K_SESSION_BREAK_TOTAL = "session_break_total_ms"
+        private const val K_SESSION_ROUTINE = "session_routine_bag"
         private const val K_SETTINGS_UNTIL = "settings_pass_until"
         private const val K_SETTINGS_COUNT = "settings_pass_count"
         private const val K_SETTINGS_FOR = "settings_pass_for"

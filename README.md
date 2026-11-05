@@ -31,12 +31,19 @@ artifact. It is used **only** as evidence for behaviour, never shipped.
 | Stats (day/week/month) | **Done** |
 | Settings, profile sheet, premium screen | **Done** |
 | Post-session celebration + share | **Done** |
+| Session break + scaled exit (**Kaizenly original — not in blockit**) | **Done (engine + UI), unit-tested, device check in progress** — see [`SESSION_BREAK_FEATURE.md`](SESSION_BREAK_FEATURE.md) |
 | Onboarding | **Done** |
 | Glance widgets | **Scaffolded** (`RoutineWidgets.kt`), launcher wiring pending |
 | Billing products / Play Integrity / Firebase | **Deliberately omitted in v1** (see §7) |
 
 The full live evidence log lives in [`session-summary.md`](session-summary.md); the verified
 behaviour specification lives in [`kaizenly/SPEC.md`](kaizenly/SPEC.md).
+
+**One feature is not from blockit.** The 30-minute session break and the time-scaled exit cost
+(§2, step 4) were designed by us from a real user problem. blockit 2.2.7 has no such flow — an
+exit always costs exactly one parachute and kills the session. The full design, rules and code
+map live in [`SESSION_BREAK_FEATURE.md`](SESSION_BREAK_FEATURE.md); do not remove it during a
+parity pass.
 
 ---
 
@@ -50,10 +57,15 @@ behaviour specification lives in [`kaizenly/SPEC.md`](kaizenly/SPEC.md).
 3. **Start the session** — slide the footer to start; a floating pill overlay stays on screen.
    Blocked apps show the block screen with a countdown, +15 min extend (hold, costs a parachute),
    a soundscape pager and slide-to-exit (costs a parachute).
-4. **Earn the celebration** — when the session ends, the timer glass shows DONE (or SOS if you
+4. **Leave without losing the session (Kaizenly original)** — with more than 30 minutes left,
+   slide-to-exit asks what you mean: *take a 30-minute break* for 1 parachute (the clock freezes,
+   the block returns by itself; a routine session keeps its fixed window instead) or *end the
+   session* for `1 + ceil(hours left)` parachutes. During a break the routine tab shows a small
+   accent `BREAK mm:ss` pill that opens a read-only status sheet.
+5. **Earn the celebration** — when the session ends, the timer glass shows DONE (or SOS if you
    used a parachute), stats and the week streak animate in, and the footer grows into a white
    done pill. A share button exports the celebration card as a PNG.
-5. **Keep the streak** — the daily target is 1 minute (5 on the very first day); the week always
+6. **Keep the streak** — the daily target is 1 minute (5 on the very first day); the week always
    starts on Monday; streak days render as a white tile with an orange inset.
 
 Blocking is enforced by an `AccessibilityService` (window/app detection + back/home), a
@@ -185,6 +197,7 @@ recorded as an open question instead of being invented.
 | Give-back / cloud | Device-local only | Same core behaviour, no account dependency |
 | Week grid inversion | blockit's `z16/z13` inversion is treated as a decompiler artifact; streak ring > today > future > past-completed | Matches the intended visual order in the celebration spec |
 | Branding / assets | Own `KAIZENLY` wordmark, own icons, own strings | No blockit assets are copied |
+| Session break + scaled exit | **Added by design, not present in blockit** | A real user problem: a routine session could only be cancelled, never paused. Full design in [`SESSION_BREAK_FEATURE.md`](SESSION_BREAK_FEATURE.md) |
 
 ---
 
@@ -195,6 +208,7 @@ recorded as an open question instead of being invented.
 - [ ] Settings "Info" / About screen.
 - [ ] Countdown digit slide animation (`SquareNumber.setNumberAnimate`).
 - [ ] Wheel overshoot shake at the min/max limits.
+- [ ] Optional "resume now" action on the break status sheet (left out of v1 on purpose).
 - [ ] Automated screenshot diff harness for CI (device + `screencap` + PIL bounds check).
 
 ---

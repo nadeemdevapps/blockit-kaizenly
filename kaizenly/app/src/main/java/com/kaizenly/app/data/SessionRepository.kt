@@ -35,9 +35,11 @@ class SessionRepository(context: Context) {
         plannedMinutes: Int,
         bag: Int,
         completed: Boolean,
-        usedParachute: Boolean
+        usedParachute: Boolean,
+        /** Paused (break) seconds are not part of the session. */
+        breakSeconds: Long = 0L
     ) {
-        val seconds = ((endedAt - startedAt) / 1000L).coerceAtLeast(0L)
+        val seconds = (((endedAt - startedAt) / 1000L) - breakSeconds).coerceAtLeast(0L)
         if (seconds < 5) return
         dao.insert(
             SessionEntity(

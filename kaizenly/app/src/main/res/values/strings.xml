@@ -23,6 +23,8 @@
     <string name="notif_channel_session_desc">Ongoing countdown while a session is running.</string>
     <string name="notif_session_title">Kaizenly session active</string>
     <string name="notif_session_text">%1$s remaining · tap to open</string>
+    <string name="notif_session_break_title">Kaizenly break</string>
+    <string name="notif_session_break_text">Block returns in %1$s · tap to open</string>
 
     <string name="notif_channel_routine">Routine reminders</string>
     <string name="notif_pre_title">Routine thodi der me</string>

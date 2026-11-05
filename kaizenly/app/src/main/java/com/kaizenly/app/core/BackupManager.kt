@@ -230,6 +230,10 @@ object BackupManager {
             prefs.sessionSecondsToEnd = 0
             prefs.sessionPlannedMinutes = 0
             prefs.sessionUsedParachute = false
+            prefs.sessionBreakUntil = 0L
+            prefs.sessionBreakRemainingMs = 0L
+            prefs.sessionBreakTotalMs = 0L
+            prefs.sessionRoutineBag = -1
             prefs.celebrationPending = false
             prefs.extendedMinutes = 0
 

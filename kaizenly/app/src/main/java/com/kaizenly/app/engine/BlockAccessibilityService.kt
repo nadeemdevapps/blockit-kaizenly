@@ -86,7 +86,7 @@ class BlockAccessibilityService : AccessibilityService() {
 
     /** Verified: dismissShadeIfSessionActive + enforceNoFloatingWindows. */
     private fun onWindowsChanged() {
-        if (!LockManager.isActive()) return
+        if (!LockManager.isEnforcing()) return
         val now = SystemClock.uptimeMillis()
 
         if (!isKeyguardLocked() && !isImeVisible() && !isAuthPromptOnScreen()) {
@@ -112,7 +112,7 @@ class BlockAccessibilityService : AccessibilityService() {
         val now = SystemClock.uptimeMillis()
         if (now - lastFloatCheckAt < 1200) return
         lastFloatCheckAt = now
-        if (!LockManager.isActive() || isKeyguardLocked()) return
+        if (!LockManager.isEnforcing() || isKeyguardLocked()) return
         if (isImeVisible()) return
 
         val screen = screenSize()
@@ -212,7 +212,7 @@ class BlockAccessibilityService : AccessibilityService() {
         if (isIme(pkg)) return
         if (pkg == packageName) return
 
-        if (!LockManager.isActive()) {
+        if (!LockManager.isEnforcing()) {
             lastSurfacePkg = pkg
             return
         }
@@ -292,7 +292,7 @@ class BlockAccessibilityService : AccessibilityService() {
      */
     private fun recheckTopApp() {
         val target = bounceTarget ?: return
-        if (!LockManager.isActive()) return
+        if (!LockManager.isEnforcing()) return
         if (isKeyguardLocked()) return
         val top = topAppPackage() ?: return
         if (top != target) return
@@ -302,7 +302,7 @@ class BlockAccessibilityService : AccessibilityService() {
         LockManager.showBlockScreen()
 
         handler.postDelayed({
-            if (!LockManager.isActive() || isKeyguardLocked()) return@postDelayed
+            if (!LockManager.isEnforcing() || isKeyguardLocked()) return@postDelayed
             if (topAppPackage() == target) {
                 Log.w(TAG, "still inside $target after HOME -> lock screen")
                 performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
@@ -314,7 +314,7 @@ class BlockAccessibilityService : AccessibilityService() {
 
     /** Verified: `g(event)` — shade / dialogs closed during a session. */
     private fun enforceShadeClosed(lower: String) {
-        if (!LockManager.isActive()) return
+        if (!LockManager.isEnforcing()) return
 
         if (isKeyguardLocked()) {
             if (isKeyguardClass(lower)) return
@@ -346,7 +346,7 @@ class BlockAccessibilityService : AccessibilityService() {
 
     /** Verified: `f(event)` — recents / split screen / small window escape. */
     private fun enforceNoRecents(event: AccessibilityEvent, lower: String) {
-        if (!LockManager.isActive()) return
+        if (!LockManager.isEnforcing()) return
         if (isKeyguardLocked()) return
         if (isAuthPromptOnScreen()) return
         if (isImeVisible()) return
