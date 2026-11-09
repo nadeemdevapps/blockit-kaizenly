@@ -340,7 +340,7 @@ class PresetWidgetProvider : AppWidgetProvider() {
 
     private val INK_DARK = 0xFFFBECE1.toInt()
     private val INK_LIGHT = 0xFF2C2A29.toInt()
-    private val ON_ACCENT = 0xFF1E1C1A.toInt()
+    private val ON_ACCENT = 0xFF1C2D28.toInt()
     private val LOCK_DARK = 0xFF9A8E86.toInt()
     private val LOCK_LIGHT = 0xFF787170.toInt()
 

@@ -483,7 +483,7 @@ private fun CustomCard(
                     .padding(6.dp)
                     .size(28.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0x33471602).copy(alpha = 0.2f * infoAlpha)),
+                    .background(Color(0x331C2D28).copy(alpha = 0.2f * infoAlpha)),
                 contentAlignment = Alignment.Center
             ) {
                 Text(

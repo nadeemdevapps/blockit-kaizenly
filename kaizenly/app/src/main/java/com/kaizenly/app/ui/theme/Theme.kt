@@ -24,8 +24,11 @@ import androidx.compose.ui.unit.sp
 import com.kaizenly.app.R
 
 /**
- * Palette copied from the live app's night/light resources (values/colors.xml and
- * values-night/colors.xml) so the two apps share the same warmth and contrast.
+ * Neutrals copied from the live app's night/light resources (values/colors.xml
+ * and values-night/colors.xml). The accent family is Kaizenly's own yellow-green
+ * (2026-11-09): sampled from a reference screenshot — pale green #CBE8C3,
+ * action green #589E47 / deep #3C732E, dark green #1C2D28 — replacing blockit's
+ * orange so the app no longer looks like the target app.
  */
 @Immutable
 data class KaizenColors(
@@ -50,8 +53,8 @@ data class KaizenColors(
     val danger: Color,
 )
 
-/** `colorOnPrimaryContainer` (#471602) — text/icon on an accent-filled pill or card. */
-val OnAccent = Color(0xFF471602)
+/** `colorOnPrimaryContainer` (#1C2D28) — text/icon on an accent-filled pill or card. */
+val OnAccent = Color(0xFF1C2D28)
 
 // a9.a path interpolators from blockit.
 val EaseA = CubicBezierEasing(0.2f, 0f, 0f, 1f)
@@ -66,14 +69,14 @@ private val Dark = KaizenColors(
     surfaceBright = Color(0xFF332A27),
     surfaceVariant = Color(0xFF272320),
     sheet = Color(0xFF2E2A26),
-    accent = Color(0xFFF47442),
-    accentDeep = Color(0xFFF55314),
+    accent = Color(0xFF589E47),
+    accentDeep = Color(0xFF3C732E),
     cream = Color(0xFFFBECE1),
     creamVariant = Color(0xFFFAE4D3),
-    peach = Color(0xFFFFB38F),
-    onPeach = Color(0xFF40352E),
-    selectedPill = Color(0xFFFFB38F),
-    onSelectedPill = Color(0xFF3B2A21),
+    peach = Color(0xFFCBE8C3),
+    onPeach = Color(0xFF1C2D28),
+    selectedPill = Color(0xFFCBE8C3),
+    onSelectedPill = Color(0xFF1C2D28),
     outline = Color(0xFF807A7A),
     muted = Color(0xFF9C908A),
     presetSelected = Color(0xFFB4A9A0),
@@ -88,14 +91,14 @@ private val Light = KaizenColors(
     surfaceBright = Color(0xFFFFFFFF),
     surfaceVariant = Color(0xFFDBDBDB),
     sheet = Color(0xFFE0E0E0),
-    accent = Color(0xFFF55314),
-    accentDeep = Color(0xFFE2460B),
+    accent = Color(0xFF3C732E),
+    accentDeep = Color(0xFF2D5922),
     cream = Color(0xFF2C2A29),
     creamVariant = Color(0xFF787170),
     peach = Color(0xFF615B5A),
     onPeach = Color(0xFFF4EFEE),
-    selectedPill = Color(0xFF615B5A),
-    onSelectedPill = Color(0xFFF4EFEE),
+    selectedPill = Color(0xFFCBE8C3),
+    onSelectedPill = Color(0xFF1C2D28),
     outline = Color(0xFF615B5A),
     muted = Color(0xFF787170),
     presetSelected = Color(0xFF615B5A),

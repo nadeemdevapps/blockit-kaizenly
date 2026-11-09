@@ -19,5 +19,5 @@
         android:importantForAccessibility="no"
         android:scaleType="fitCenter"
         android:src="@drawable/widget_streak_preview_accent"
-        android:tint="#F47442" />
+        android:tint="#589E47" />
 </FrameLayout>

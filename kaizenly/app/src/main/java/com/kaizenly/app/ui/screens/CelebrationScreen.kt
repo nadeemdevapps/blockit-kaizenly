@@ -83,7 +83,7 @@ import kotlin.math.min
 // Verified celebration colours (`_include_session2.xml` celebMiddle + HomeActivity.u0).
 private val CelebCard = Color(0xFF1E1C1A)
 private val CelebLabel = Color(0xFF6E6862)
-private val CelebAccent = Color(0xFFF55314)
+private val CelebAccent = Color(0xFF3C732E)
 private val CelebFuture = Color(0xFF2A2723)
 private val CelebMissed = Color(0xFF3A3733)
 
