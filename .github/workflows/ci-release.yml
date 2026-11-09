@@ -89,6 +89,12 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Make gradlew executable
+        # The repo is maintained from Windows, where git does not preserve
+        # the executable bit — without this the Linux runner fails with
+        # "./gradlew: Permission denied" (exit 126) before anything runs.
+        run: chmod +x gradlew
+
       # ------------------------------------------------------------------
       # Release signing. app/build.gradle.kts evaluates the release signing
       # config during configuration, so the key must exist BEFORE any Gradle
