@@ -3,16 +3,16 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Bottom-left white rounded parallelogram -->
+    <!-- Bottom-left mint rounded parallelogram -->
     <path
-        android:fillColor="#FFFFFF"
+        android:fillColor="#ECFBE1"
         android:pathData="M22,72c-3,0 -5.5,2 -5.5,5v16c0,3 2.5,5 5.5,5h32c3,0 5.5,-2 5.5,-5v-16c0,-3 -2.5,-5 -5.5,-5z" />
-    <!-- Middle white parallelogram (part of K shape) -->
+    <!-- Middle mint parallelogram (part of K shape) -->
     <path
-        android:fillColor="#FFFFFF"
+        android:fillColor="#ECFBE1"
         android:pathData="M44,44c-2,0 -4,1.5 -4,3.5v16c0,2 2,5.5 4,5.5h20c2,0 4,-1.5 4,-3.5v-16c0,-2 -2,-5.5 -4,-5.5z" />
-    <!-- Top-right orange rounded square -->
+    <!-- Top-right vivid green rounded square -->
     <path
-        android:fillColor="#FF6B00"
+        android:fillColor="#27F24C"
         android:pathData="M72,22c-3,0 -5.5,2 -5.5,5v16c0,3 2.5,5 5.5,5h20c3,0 5.5,-2 5.5,-5v-16c0,-3 -2.5,-5 -5.5,-5z" />
 </vector>

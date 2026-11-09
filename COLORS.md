@@ -230,11 +230,17 @@ Widget theme choice: `themeMode` 1 → light, 2 → dark, 0 → `Configuration.U
 
 | Name | Hex | Use |
 |---|---|---|
-| `ic_launcher_background` | `#353535` | Adaptive-icon background behind the user-supplied Kaizenly artwork |
+| `ic_launcher_background` | `#1D201A` | Adaptive-icon background behind the Kaizenly artwork (green-tinted dark, 2026-11-10) |
 
-The launcher foreground is the raster `mipmap-*/ic_launcher_foreground.png`; no other colour
-resources exist. Notification small icons use bundled vector drawables (`ic_stat_kaizenly`,
-`ic_reserve`, `ic_chevron_left`) tinted at call sites.
+The launcher foreground is the raster `mipmap-*/ic_launcher_foreground.png` (same image
+as the legacy `mipmap-*/ic_launcher.png`, all 5 densities). The mark is three stacked
+parallelogram tiles forming a K: two mint tiles `#ECFBE1` + one vivid green tile
+`#27F24C` on a dark green-grey field `#393D36`. Recoloured 2026-11-10 from the
+orange original (orange tile `#FF6B00`, warm field `#3D3936`, warm-white tiles
+`#EEEAE9`) — same symbol, new palette; user approved the preview before it was
+applied. The vector source `drawable/ic_launcher_foreground.xml` carries the same
+three colours. Notification small icons use bundled vector drawables
+(`ic_stat_kaizenly`, `ic_reserve`, `ic_chevron_left`) tinted at call sites.
 
 ---
 
