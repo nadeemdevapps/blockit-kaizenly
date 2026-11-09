@@ -45,10 +45,6 @@ import com.kaizenly.app.ui.AppPicker
 import com.kaizenly.app.ui.components.BagGlyph
 import com.kaizenly.app.ui.components.BlockCard
 import com.kaizenly.app.ui.components.ChuteToken
-import com.kaizenly.app.ui.components.KaizenBottomSheet
-import com.kaizenly.app.ui.components.SheetPrimaryButton
-import com.kaizenly.app.ui.components.SheetSecondaryButton
-import com.kaizenly.app.ui.components.SheetTitleBody
 import com.kaizenly.app.ui.components.rememberKaizenHaptics
 import com.kaizenly.app.ui.graphics.AppIconLoader
 import com.kaizenly.app.ui.theme.LocalKaizenColors
@@ -61,6 +57,7 @@ fun BagsScreen(
     prefs: Prefs,
     revision: Int,
     onRevision: () -> Unit,
+    onBuyPack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = LocalKaizenColors.current
@@ -68,8 +65,6 @@ fun BagsScreen(
     val hapticsEnabled = LocalKaizenHaptics.current
     val context = LocalContext.current
     var pickerOpen by remember { mutableStateOf(false) }
-    var freeSheet by remember { mutableStateOf(false) }
-    var helpSheet by remember { mutableStateOf(false) }
 
     val bag = prefs.activeBag
     val slots = remember(revision, bag) { prefs.slots(bag) }
@@ -225,7 +220,7 @@ fun BagsScreen(
                     .fillMaxSize()
                     .clip(RoundedCornerShape(24.dp))
                     .border(1.dp, c.cream.copy(alpha = 0.28f), RoundedCornerShape(24.dp))
-                    .clickable { freeSheet = true },
+                    .clickable { onBuyPack() },
                 contentAlignment = Alignment.Center
             ) {
                 Box(
@@ -261,7 +256,7 @@ fun BagsScreen(
                     price = 460,
                     shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 12.dp, bottomEnd = 12.dp),
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    onClick = { freeSheet = true }
+                    onClick = { onBuyPack() }
                 )
                 Spacer(Modifier.height(6.dp))
                 BuyTile(
@@ -269,7 +264,7 @@ fun BagsScreen(
                     price = 920,
                     shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 24.dp, bottomEnd = 24.dp),
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    onClick = { freeSheet = true }
+                    onClick = { onBuyPack() }
                 )
             }
 
@@ -278,7 +273,7 @@ fun BagsScreen(
                 price = 2200,
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.weight(122f).fillMaxSize(),
-                onClick = { freeSheet = true }
+                onClick = { onBuyPack() }
             )
         }
         Spacer(Modifier.height(12.dp))
@@ -297,29 +292,6 @@ fun BagsScreen(
             }
         )
     }
-
-    // Packs are never sold in the free initial version: tapping one opens the
-    // free-version sheet instead of the old simulated purchase dialog.
-    KaizenBottomSheet(visible = freeSheet, onDismiss = { freeSheet = false }) {
-        SheetTitleBody(
-            title = "Totally free",
-            body = "This is the free initial version — parachutes are never sold here. " +
-                "Earn them free by focusing: 30 minutes a day, every day in a row, " +
-                "and your parachute streak pays you back."
-        )
-        Spacer(Modifier.height(24.dp))
-        SheetPrimaryButton(
-            text = "How to get parachutes",
-            onClick = {
-                freeSheet = false
-                helpSheet = true
-            }
-        )
-        Spacer(Modifier.height(6.dp))
-        SheetSecondaryButton(text = "Got it", onClick = { freeSheet = false })
-    }
-
-    ParachuteHelpSheet(prefs = prefs, visible = helpSheet, onDismiss = { helpSheet = false })
 }
 
 @Composable

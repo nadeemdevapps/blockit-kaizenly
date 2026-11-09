@@ -64,8 +64,10 @@ import com.kaizenly.app.engine.LockManager
 import com.kaizenly.app.ui.components.BagGlyph
 import com.kaizenly.app.ui.components.ChuteToken
 import com.kaizenly.app.ui.components.KaizenBottomSheet
+import com.kaizenly.app.ui.components.SheetPrimaryButton
 import com.kaizenly.app.ui.components.SheetSecondaryButton
 import com.kaizenly.app.ui.components.SheetTitleBody
+import com.kaizenly.app.ui.screens.ParachuteHelpSheet
 import kotlin.math.cos
 import kotlin.math.PI
 import kotlin.math.pow
@@ -115,7 +117,21 @@ fun HomeShell(
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val pager = rememberPagerState(initialPage = 0) { 4 }
-    LaunchedEffect(pager.currentPage) { tab = pager.currentPage }
+
+    // The Bag tab's "Totally free" sheet and its help sheet live here, above
+    // the pager — never inside a pager page. KaizenBottomSheet is an inline
+    // overlay (Box fillMaxSize), not a Dialog: hosted inside the Bag page it
+    // rendered merged into the Routines tab, because the pager keeps the page
+    // composed (beyondViewportPageCount = 1) while its remembered state stays
+    // true. Up here it is a proper overlay on the current tab.
+    var freeSheet by remember { mutableStateOf(false) }
+    var helpSheet by remember { mutableStateOf(false) }
+    LaunchedEffect(pager.currentPage) {
+        tab = pager.currentPage
+        // The free sheet belongs to the Bag tab only: leaving the tab dismisses
+        // it, so it can never appear on any other tab.
+        if (pager.currentPage != 1) freeSheet = false
+    }
 
     var streak by remember { mutableIntStateOf(0) }
     LaunchedEffect(revision, prefs.sessionStartAt) {
@@ -280,7 +296,8 @@ fun HomeShell(
                 1 -> BagsScreen(
                     prefs = prefs,
                     revision = revision,
-                    onRevision = onRevision
+                    onRevision = onRevision,
+                    onBuyPack = { freeSheet = true }
                 )
 
                 2 -> RoutinesScreen(
@@ -351,6 +368,31 @@ fun HomeShell(
             SheetSecondaryButton("Close") { breakInfo = false }
         }
     }
+
+    // Packs are never sold in the free initial version: tapping one opens the
+    // free-version sheet instead of the old simulated purchase dialog.
+    if (freeSheet) {
+        KaizenBottomSheet(visible = true, onDismiss = { freeSheet = false }) {
+            SheetTitleBody(
+                title = "Totally free",
+                body = "This is the free initial version — parachutes are never sold here. " +
+                    "Earn them free by focusing: 30 minutes a day, every day in a row, " +
+                    "and your parachute streak pays you back."
+            )
+            Spacer(Modifier.height(24.dp))
+            SheetPrimaryButton(
+                text = "How to get parachutes",
+                onClick = {
+                    freeSheet = false
+                    helpSheet = true
+                }
+            )
+            Spacer(Modifier.height(6.dp))
+            SheetSecondaryButton(text = "Got it", onClick = { freeSheet = false })
+        }
+    }
+
+    ParachuteHelpSheet(prefs = prefs, visible = helpSheet, onDismiss = { helpSheet = false })
 
     TowerScreen(
         visible = showTower,

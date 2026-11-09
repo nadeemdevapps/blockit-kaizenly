@@ -144,3 +144,40 @@ fun resolveImportedStreak(streak: Int, lastDay: String, sig: String?): Pair<Int,
     } else {
         0 to ""
     }
+
+/**
+ * The full "How to get parachutes" document as plain text, for the copy
+ * button in the help sheet: a user can paste it into an AI chat and ask
+ * questions about it from this text alone, so it must be self-contained.
+ * Every figure here is the rule itself (see the award functions above) —
+ * ParachuteHelpDocTest guards the numbers against drift.
+ */
+fun parachuteHelpDocument(streak: Int, balance: Int): String {
+    val totals = listOf(3, 6, 10, 15, 20, 30)
+        .joinToString("; ") { day -> "$day days → ${cumulativeParachuteAward(day)}" }
+    return """
+        How to get parachutes — Kaizenly
+
+        WHAT PARACHUTES ARE
+        Parachutes are your emergency exits. Ending a focus session early is a deliberate choice, not a reflex — it costs parachutes. Parachutes are never bought or sold in this version of the app: there is no price, no pack and no purchase. You earn them only by focusing, and you spend them only by leaving a session early.
+
+        HOW TO EARN THEM
+        1. Focus at least 30 minutes in one session. A day counts when you finish a single session with at least 30 minutes of actual focus time. Shorter sessions do not count, and two 15-minute sessions do not add up to one qualifying day.
+        2. Do it every day in a row. Each qualifying day in a row adds 1 to your parachute streak. Your streak right now: $streak days. Your balance right now: $balance parachutes.
+        3. The first 10 days pay double. Building the habit is the hardest part, so the start pays more: days 3 to 10 earn 2 parachutes a day instead of 1, and day 10 adds a 4-parachute milestone bonus.
+        4. After day 10, every qualifying day earns 1 parachute. Day 20 adds a 5-parachute milestone bonus.
+        5. Total earned by that streak day: $totals.
+        6. Miss a day and the streak starts over from zero. One day without a 30-minute session resets the counter to 0 — even if a Tower reserve block saves your Tower streak. The Tower and this streak are separate: a reserve block protects the Tower, never this streak.
+        7. The most you can hold is 99 parachutes.
+
+        HOW TO SPEND THEM
+        - Take a 30-minute break during a session: 1 parachute. The clock freezes and the block comes back by itself.
+        - End a session early: 1 parachute plus 1 for every started hour left, minimum 2. For example, 31–60 minutes left costs 2; 61–120 minutes costs 3; 3 hours left costs 4.
+        - Start a session longer than 3 hours: you need at least 1 parachute on board.
+        - Hold to add 15 minutes to a live session: needs at least 1 parachute on board.
+        - Turn on a routine: needs at least 1 parachute on board.
+
+        WHY IT IS FAIR
+        Your parachute balance and streak are signed on your device (HMAC-SHA256). If the backup file is edited by hand, the signature no longer matches and the balance resets to 0 when the backup is imported — so nobody can mint parachutes by editing a file. Your sessions, bags, routines and settings still import normally.
+    """.trimIndent()
+}
