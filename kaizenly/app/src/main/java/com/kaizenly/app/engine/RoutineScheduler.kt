@@ -43,7 +43,6 @@ object RoutineScheduler {
     private fun scheduleBag(context: Context, prefs: Prefs, bag: Int) {
         cancelBag(context, bag)
         if (!prefs.routineEnabled(bag)) return
-        if (bag > 0 && !prefs.premium) return
         val days = prefs.routineDays(bag)
         if (days.isEmpty()) return
 
@@ -163,7 +162,6 @@ object RoutineScheduler {
         var best: Pair<Long, Long>? = null
         for (bag in 0 until Prefs.MAX_BAGS) {
             if (!prefs.routineEnabled(bag)) continue
-            if (bag > 0 && !prefs.premium) continue
             val days = prefs.routineDays(bag)
             if (days.isEmpty()) continue
             val start = nextOccurrence(prefs.routineHour(bag), prefs.routineMinute(bag), days, from)
@@ -195,7 +193,7 @@ class AutoSessionReceiver : BroadcastReceiver() {
         val bag = intent?.getIntExtra(RoutineScheduler.EXTRA_BAG, 0) ?: 0
         LockManager.init(context)
         val prefs = Prefs.get(context)
-        if (prefs.routineEnabled(bag) && (bag == 0 || prefs.premium)) {
+        if (prefs.routineEnabled(bag)) {
             if (!LockManager.isActive()) {
                 prefs.applyRoutineBag(bag)
                 if (LockManager.start(prefs.routineMinutes(bag), bag)) {

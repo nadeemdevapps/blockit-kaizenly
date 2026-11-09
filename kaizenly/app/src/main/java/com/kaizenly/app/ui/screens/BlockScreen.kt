@@ -152,7 +152,6 @@ fun BlockSessionScreen(
     val seconds = (remaining % 60).toInt()
 
     var extended by remember { mutableIntStateOf(prefs.extendedMinutes) }
-    var soundsLocked by remember { mutableStateOf(false) }
     var bagInfo by remember { mutableStateOf(false) }
     // Slide-to-exit choice: 30-minute break (1 chute) or leave for good (scaled cost).
     var exitSheet by remember { mutableStateOf(false) }
@@ -430,7 +429,6 @@ fun BlockSessionScreen(
                     Spacer(Modifier.height(6.dp))
                     SoundCard(
                         prefs = prefs,
-                        onLocked = { soundsLocked = true },
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
@@ -514,27 +512,6 @@ fun BlockSessionScreen(
                 )
             }
         }
-    }
-
-    if (soundsLocked) {
-        AlertDialog(
-            onDismissRequest = { soundsLocked = false },
-            containerColor = c.sheet,
-            titleContentColor = c.cream,
-            textContentColor = c.creamVariant,
-            title = { Text("The sounds") },
-            text = {
-                Text(
-                    "Rain is free for everyone. Waves, white noise and the distant city " +
-                        "come with the sounds add-on."
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { soundsLocked = false }) {
-                    Text("Got it", color = c.accent)
-                }
-            }
-        )
     }
 
     // Slide-to-exit choice, only when more than 30 minutes are left: a cheap short
@@ -980,32 +957,18 @@ private fun ExtendCard(
 @Composable
 private fun SoundCard(
     prefs: Prefs,
-    onLocked: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val haptics = rememberKaizenHaptics()
     val hapticsEnabled = LocalKaizenHaptics.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val unlocked = prefs.soundsOwned || prefs.premium
 
+    // All four soundscapes are free in the initial version.
     val pager = rememberPagerState(initialPage = prefs.soundIndex.coerceIn(0, 3)) { 4 }
-    val shake = remember { Animatable(0f) }
 
-    // Swiping a locked page shakes the card and opens the sounds sheet.
     LaunchedEffect(pager.settledPage) {
         val page = pager.settledPage
-        if (page >= 1 && !unlocked) {
-            if (hapticsEnabled) haptics.heavy()
-            onLocked()
-            // HomeActivity: soundBox.animate() -4 dp (45 ms) -> +4 dp (55 ms) -> 0 (60 ms, EaseFast).
-            shake.snapTo(0f)
-            shake.animateTo(-4f, tween(45))
-            shake.animateTo(4f, tween(55))
-            shake.animateTo(0f, tween(60, easing = EaseFast))
-            pager.animateScrollToPage(0)
-            return@LaunchedEffect
-        }
         prefs.soundIndex = page
         if (prefs.soundOn) Soundscape.setSound(page)
         if (hapticsEnabled) haptics.tap()
@@ -1013,7 +976,6 @@ private fun SoundCard(
 
     Box(
         modifier
-            .graphicsLayer { translationX = with(density) { shake.value.dp.toPx() } }
             .clip(RoundedCornerShape(24.dp))
             .background(BlockCardColor)
     ) {
@@ -1046,8 +1008,6 @@ private fun SoundCard(
                                 prefs.soundOn = false
                                 prefs.soundIndex = page
                                 Soundscape.stop()
-                            } else if (page >= 1 && !unlocked) {
-                                onLocked()
                             } else {
                                 prefs.soundIndex = page
                                 prefs.soundOn = true
@@ -1344,7 +1304,8 @@ private fun BlockBar(
     val haptics = rememberKaizenHaptics()
     val hapticsEnabled = LocalKaizenHaptics.current
     val slots = prefs.slots(prefs.activeBag)
-    val visible = if (prefs.premium || prefs.sixthSlotOwned) 6 else 3
+    // All six slots are free in the initial version.
+    val visible = 6
     val packages = slots.take(visible).filter { it.isNotBlank() }
 
     Box(

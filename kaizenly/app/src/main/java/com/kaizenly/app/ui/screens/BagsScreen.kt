@@ -20,9 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,7 +45,10 @@ import com.kaizenly.app.ui.AppPicker
 import com.kaizenly.app.ui.components.BagGlyph
 import com.kaizenly.app.ui.components.BlockCard
 import com.kaizenly.app.ui.components.ChuteToken
-import com.kaizenly.app.ui.components.LockGlyph
+import com.kaizenly.app.ui.components.KaizenBottomSheet
+import com.kaizenly.app.ui.components.SheetPrimaryButton
+import com.kaizenly.app.ui.components.SheetSecondaryButton
+import com.kaizenly.app.ui.components.SheetTitleBody
 import com.kaizenly.app.ui.components.rememberKaizenHaptics
 import com.kaizenly.app.ui.graphics.AppIconLoader
 import com.kaizenly.app.ui.theme.LocalKaizenColors
@@ -60,8 +61,6 @@ fun BagsScreen(
     prefs: Prefs,
     revision: Int,
     onRevision: () -> Unit,
-    onOpenPremium: () -> Unit,
-    onBuyParachutes: (Int, Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = LocalKaizenColors.current
@@ -69,10 +68,11 @@ fun BagsScreen(
     val hapticsEnabled = LocalKaizenHaptics.current
     val context = LocalContext.current
     var pickerOpen by remember { mutableStateOf(false) }
-    var buy by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var freeSheet by remember { mutableStateOf(false) }
+    var helpSheet by remember { mutableStateOf(false) }
 
     val bag = prefs.activeBag
-    val slots = remember(revision, bag, prefs.sixthSlotOwned) { prefs.slots(bag) }
+    val slots = remember(revision, bag) { prefs.slots(bag) }
 
     // Blockit HomeActivity.u(int): controlChuteCount pops to 1.35x (130ms f168b) when the
     // count increases, then back to 1.0 (240ms Overshoot(3.0)); controlChuteBadge (8dp) scales
@@ -89,7 +89,7 @@ fun BagsScreen(
         prevParachutes = prefs.parachutes
         chuteBadgeScale.animateTo(if (prefs.parachutes == 0) 1f else 0f, tween(200))
     }
-    val limit = if (prefs.sixthSlotOwned) 6 else 3
+    val limit = 6
     val selectedPackages = remember(revision, bag) { prefs.whitelist(bag) }
 
     Column(modifier.fillMaxSize().padding(horizontal = 12.dp)) {
@@ -107,7 +107,6 @@ fun BagsScreen(
             ) {
                 for (index in 0 until 3) {
                     val active = index == bag
-                    val unlocked = index == 0 || prefs.premium
                     val color by animateColorAsState(
                         if (active) c.accent else c.creamVariant,
                         tween(220),
@@ -123,12 +122,8 @@ fun BagsScreen(
                             .weight(1f)
                             .clickable {
                                 if (hapticsEnabled) haptics.tap()
-                                if (unlocked) {
-                                    prefs.activeBag = index
-                                    onRevision()
-                                } else {
-                                    onOpenPremium()
-                                }
+                                prefs.activeBag = index
+                                onRevision()
                             },
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
@@ -169,7 +164,6 @@ fun BagsScreen(
             ) {
                 for (index in 0 until 3) {
                     val active = index == bag
-                    val unlocked = index == 0 || prefs.premium
                     Box(
                         Modifier
                             .weight(1f)
@@ -178,12 +172,8 @@ fun BagsScreen(
                             .background(if (active) c.accent else c.background)
                             .clickable {
                                 if (hapticsEnabled) haptics.tap()
-                                if (unlocked) {
-                                    prefs.activeBag = index
-                                    onRevision()
-                                } else {
-                                    onOpenPremium()
-                                }
+                                prefs.activeBag = index
+                                onRevision()
                             },
                         contentAlignment = Alignment.Center
                     ) {
@@ -199,7 +189,7 @@ fun BagsScreen(
 
             Spacer(Modifier.height(6.dp))
 
-            // slots: always six, the last three locked for the free plan
+            // slots: six, all free
             for (row in 0 until 2) {
                 Row(
                     Modifier.fillMaxWidth().height(55.dp),
@@ -208,14 +198,12 @@ fun BagsScreen(
                     for (col in 0 until 3) {
                         val index = row * 3 + col
                         val pkg = slots.getOrNull(index).orEmpty()
-                        val locked = index >= limit
                         Slot(
                             packageName = pkg,
-                            locked = locked,
                             modifier = Modifier.weight(1f).fillMaxSize(),
                             onClick = {
                                 if (hapticsEnabled) haptics.tap()
-                                if (locked) onOpenPremium() else pickerOpen = true
+                                pickerOpen = true
                             }
                         )
                     }
@@ -237,7 +225,7 @@ fun BagsScreen(
                     .fillMaxSize()
                     .clip(RoundedCornerShape(24.dp))
                     .border(1.dp, c.cream.copy(alpha = 0.28f), RoundedCornerShape(24.dp))
-                    .clickable { buy = 1 to 460 },
+                    .clickable { freeSheet = true },
                 contentAlignment = Alignment.Center
             ) {
                 Box(
@@ -273,7 +261,7 @@ fun BagsScreen(
                     price = 460,
                     shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 12.dp, bottomEnd = 12.dp),
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    onClick = { buy = 1 to 460 }
+                    onClick = { freeSheet = true }
                 )
                 Spacer(Modifier.height(6.dp))
                 BuyTile(
@@ -281,7 +269,7 @@ fun BagsScreen(
                     price = 920,
                     shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 24.dp, bottomEnd = 24.dp),
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    onClick = { buy = 3 to 920 }
+                    onClick = { freeSheet = true }
                 )
             }
 
@@ -290,7 +278,7 @@ fun BagsScreen(
                 price = 2200,
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.weight(122f).fillMaxSize(),
-                onClick = { buy = 10 to 2200 }
+                onClick = { freeSheet = true }
             )
         }
         Spacer(Modifier.height(12.dp))
@@ -310,51 +298,33 @@ fun BagsScreen(
         )
     }
 
-    buy?.let { (count, price) ->
-        AlertDialog(
-            onDismissRequest = { buy = null },
-            containerColor = c.sheet,
-            titleContentColor = c.cream,
-            textContentColor = c.creamVariant,
-            title = { Text(if (count == 1) "One parachute" else "$count parachutes") },
-            text = {
-                Column {
-                    Text(
-                        "Keep an emergency exit on board. A parachute ends a block before the timer runs out."
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        "Rs ${"%,.2f".format(price.toDouble())}",
-                        color = c.accent,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "Developer build · the purchase is simulated.",
-                        color = c.muted,
-                        fontSize = 11.sp
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    buy = null
-                    if (hapticsEnabled) haptics.success()
-                    onBuyParachutes(count, price)
-                }) { Text("Get a pair", color = c.accent) }
-            },
-            dismissButton = {
-                TextButton(onClick = { buy = null }) { Text("Not now", color = c.creamVariant) }
+    // Packs are never sold in the free initial version: tapping one opens the
+    // free-version sheet instead of the old simulated purchase dialog.
+    KaizenBottomSheet(visible = freeSheet, onDismiss = { freeSheet = false }) {
+        SheetTitleBody(
+            title = "Totally free",
+            body = "This is the free initial version — parachutes are never sold here. " +
+                "Earn them free by focusing: 30 minutes a day, every day in a row, " +
+                "and your parachute streak pays you back."
+        )
+        Spacer(Modifier.height(24.dp))
+        SheetPrimaryButton(
+            text = "How to get parachutes",
+            onClick = {
+                freeSheet = false
+                helpSheet = true
             }
         )
+        Spacer(Modifier.height(6.dp))
+        SheetSecondaryButton(text = "Got it", onClick = { freeSheet = false })
     }
+
+    ParachuteHelpSheet(prefs = prefs, visible = helpSheet, onDismiss = { helpSheet = false })
 }
 
 @Composable
 private fun Slot(
     packageName: String,
-    locked: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
@@ -371,7 +341,6 @@ private fun Slot(
         contentAlignment = Alignment.Center
     ) {
         when {
-            locked -> LockGlyph(Modifier.size(20.dp), c.accent)
             packageName.isBlank() -> Box(
                 Modifier
                     .size(12.dp)

@@ -68,12 +68,12 @@ Present on all four tabs (`HomeShell.kt` → `TopBar`), 60 dp tall under the sta
 
 | Block | Detail |
 |---|---|
-| Suitcase card | 174 dp `surfaceBright` card. Three bag glyphs (80 dp) with three 5 dp dots each; active bag accent, others `creamVariant` 55 % alpha. Bags 2 and 3 require Premium (tap opens Premium). |
+| Suitcase card | 174 dp `surfaceBright` card. Three bag glyphs (80 dp) with three 5 dp dots each; active bag accent, others `creamVariant` 55 % alpha. All three bags are free in the initial version. |
 | Bag body | 187 dp `surfaceVariant` card, 24 dp corners, 12 dp inner padding. Three 40 dp "Bag N" tabs; then a 2×3 grid of 55 dp slots. |
-| Slots | Free plan uses slots 1–3, `bag_six_owned` unlocks 4–6. Filled slot shows a 30 dp app icon (9 dp corners); empty shows a 12 dp cream square at 25 %; locked shows the accent lock glyph and opens Premium. Tapping a free slot opens **App Picker**. |
-| App picker **[B]** | Full-screen sheet: search field "Search apps", installed-app list with icons, selected count vs. limit (3 or 6), Save. Helper line: "Only these apps will open while the session is running." |
-| Supply row | 183 dp row. Chute card 81 dp wide: 52 dp chute token, count at 30 sp, accent badge dot when count = 0. Count pops 1×→1.35× over 130 ms then back over 240 ms overshoot when it increases. Buy tiles **+1 Rs 460 · +3 Rs 920 · +10 Rs 2,200** open a simulated purchase dialog ("Developer build · the purchase is simulated."). |
-| Parachute storage | `parachute_count` + HMAC-SHA256 signature; tampering resets to 0. Range 0..99. |
+| Slots | All 6 slots are free. Filled slot shows a 30 dp app icon (9 dp corners); empty shows a 12 dp cream square at 25 %. Tapping a slot opens **App Picker**. |
+| App picker **[B]** | Full-screen sheet: search field "Search apps", installed-app list with icons, selected count vs. limit (6), Save. Helper line: "Only these apps will open while the session is running." |
+| Supply row | 183 dp row. Chute card 81 dp wide: 52 dp chute token, count at 30 sp, accent badge dot when count = 0. Count pops 1×→1.35× over 130 ms then back over 240 ms overshoot when it increases. Buy tiles **+1 Rs 460 · +3 Rs 920 · +10 Rs 2,200** are kept as-is visually, but tapping one opens a "Totally free" bottom sheet instead of a purchase — parachutes are never sold, they are earned free by the parachute streak (see §10). |
+| Parachute storage | `parachute_count` + HMAC-SHA256 signature; tampering resets to 0. Range 0..99. The parachute streak counter (`parachute_streak` + last qualifying day) is signed the same way. See §10. |
 
 ---
 
@@ -89,10 +89,10 @@ Present on all four tabs (`HomeShell.kt` → `TopBar`), 60 dp tall under the sta
 | Week card | `surfaceVariant`, bottom corners 16 dp. Seven day faders (tap or drag to toggle), haptics `faderOn` / `faderOff`. Empty day set turns the routine off. |
 | Facts row | Next-start label, number of active days, and the duration. |
 | START / END knobs | Two `RombiKnob` cards. Start knob changes start time (duration must stay 5..720 min); end knob changes duration (5..720 min). Knob step 5 ms haptic, wall 16 ms, release waveform. |
-| Enable gates | Premium → ≥ 1 parachute → overlap check → exact-alarm permission → on. Overlap dialog: "These routines overlap … Turn on anyway / Not now". Exact-alarm sheet: "Automatic routine" rationale, Activate → `ACTION_REQUEST_SCHEDULE_EXACT_ALARM`, auto-enables on `ON_RESUME` when granted. Disable is always allowed. |
+| Enable gates | ≥ 1 parachute → overlap check → exact-alarm permission → on. (Routines are free in the initial version — the Premium gate was removed.) Overlap dialog: "These routines overlap … Turn on anyway / Not now". Exact-alarm sheet: "Automatic routine" rationale, Activate → `ACTION_REQUEST_SCHEDULE_EXACT_ALARM`, auto-enables on `ON_RESUME` when granted. Disable is always allowed. |
 | Scheduling **[B]** | Per routine: a start alarm and a 5-minute pre-alert notification ("Bag N ka routine 5 minute me shuru hoga."). Runs on the chosen weekdays only. Changes reschedule after a 500 ms debounce. |
 | Routine-aware end **[B]** | If a routine is enabled and ≥ 1 parachute exists, a manually started session may be extended to the end of the next routine window, capped at `now + 12 h`. |
-| Own-bag setting | Premium "Each routine, its own bag": routine *i* uses bag *i*; the bag in hand is restored when the routine session ends. |
+| Own-bag setting | Free: "Each routine, its own bag": routine *i* uses bag *i*; the bag in hand is restored when the routine session ends. |
 | Break pill | While breaking, the streak badge is hidden here and the accent `mm:ss` pill occupies the same slot (see §8). **[K]** |
 
 ---
@@ -178,7 +178,9 @@ Present on all four tabs (`HomeShell.kt` → `TopBar`), 60 dp tall under the sta
 | Break cost **[K]** | Flat 1 per 30-minute break. |
 | Routine requirement | A routine cannot be enabled without ≥ 1 parachute. |
 | Long sessions | Starting > 180 min requires ≥ 1 parachute. |
-| Supply | Buy tiles 1/3/10 (Rs 460 / 920 / 2,200) — simulated in the developer build. |
+| Supply | Parachutes are never sold in the free initial version. The buy tiles stay on the Bag tab but open a "Totally free" sheet; parachutes are earned by the parachute streak. |
+| Parachute streak **[K]** | A separate counter from the Tower streak. A qualifying day = one session with ≥ 30 min of actual focus (`actualSeconds ≥ 1800`); at most one qualifying day per calendar day. Evaluated on session end (`LockManager.finish`). Awards when the streak reaches N: day 3 → +2, days 4–10 → +2/day, day 10 → +6 that day (+2 daily + 4 bonus), days 11–19 → +1/day, day 20 → +6 that day (+1 daily + 5 bonus), day 21+ → +1/day. Cumulative totals: 3→2, 6→8, 10→20, 15→25, 20→35, 30→45. A missed day resets the counter to 0 — even if a Tower reserve/reversal saves the Tower. The counter and its last qualifying day are HMAC-signed like the balance. |
+| "How to get parachutes" **[K]** | Explainer sheet (`ParachuteHelpSheet.kt`): the rule in plain words, the reward table, the current streak, the next reward, and the note "Pehle 10 din double — aadat banana mushkil hota hai, is liye shuru mein zyada." Opened from a row in the Profile sheet and from the Bag tab's "Totally free" sheet. |
 | UI | Parachute pill in the header (pulsing when > 0), count on the Bag tab, count in the block screen's SEC/ENDS column. |
 
 ---
@@ -192,7 +194,7 @@ Present on all four tabs (`HomeShell.kt` → `TopBar`), 60 dp tall under the sta
 | **Theme** | Three cards — Light · Automatic · Dark (`themeMode` 1 · 0 · 2), 12 dp radius, sun/half/moon drawn at 2 dp. Fresh install defaults to Light (blockit parity). |
 | **Haptic Feedback** | Global switch; when off, `LocalKaizenHaptics` is false and every call site skips vibration. Turning it on fires `success()`. |
 | **Streak reminders** | Evening nudge at **20:30** if today has < 5 minutes and no session: "Time to build / Five minutes of session lay today's block." |
-| **Each routine, its own bag** | Premium. See §5. |
+| **Each routine, its own bag** | Free. See §5. |
 | **Silence during sessions** | Premium + DND policy access. Enabling without access shows the bell-off rationale sheet → opens policy access → enables on `ON_RESUME` when granted. Stale `true` without access is reset. |
 | **Backup** | **Export** (`kaizenly-backup-yyyyMMdd-HHmmss.json`) and **Import** with a "Restore this backup?" confirm. See §14. |
 | Footer | Two side-by-side cards: "Go Premium / You are a Premium User" and "Info — Developer and credits". |
@@ -202,12 +204,14 @@ Present on all four tabs (`HomeShell.kt` → `TopBar`), 60 dp tall under the sta
 ## 12. Profile, Premium, Info, Onboarding
 
 ### Profile sheet (`ProfileSheet.kt`)
-Top-anchored sheet, no scrim, bottom 24 dp corners, drag handle. "PASSENGER" eyebrow, 64 dp avatar and name (or a 6-dot mask when signed out), then rows: **Settings and theme · Share App · Leave a review · Take the tour again · Premium** (hidden when owned) · **Add-on**. Account block: signed in → Exit / Delete account; signed out → "Sign in with Google". Legal line: Privacy Policy · Terms of Service. Row press 0.955×/90 ms → 1.0/240 ms overshoot.
+Top-anchored sheet, no scrim, bottom 24 dp corners, drag handle. "PASSENGER" eyebrow, 64 dp avatar and name (or a 6-dot mask when signed out), then rows: **Settings and theme · Share App · Take the tour again · How to get parachutes · Premium** (hidden when owned) · **Add-on**. Account block: signed in → Exit / Delete account; there is no sign-in button (the app has no account). Legal line: Privacy Policy · Terms of Service. Row press 0.955×/90 ms → 1.0/240 ms overshoot.
 
-> Current gaps (marked TODO in code): Delete account shows a toast placeholder, Google sign-in is simulated, Privacy Policy / Terms of Service open a toast instead of a browser.
+> Current gaps (marked TODO in code): Delete account shows a toast placeholder, Privacy Policy / Terms of Service open a toast instead of a browser. Google sign-in and "Leave a review" were removed in the free version (2026-11-10).
 
 ### Premium (`PremiumScreen.kt`)
 Two animated tabs: **Premium** and **Add-on**. Premium feature cards: sessions beyond 3 hours (up to 12 h), automatic routines (3, needs a parachute), two extra bags. "SLIDE TO UNLOCK" at **Rs 1,450 one-time** (simulated), "RESTORE PURCHASES", and an owned state ("You're already Premium"). Add-on page: **The big suitcase** (6 apps per bag) and **The sounds** pack. Owned items show a "You have …" state. Billing/Firebase are deliberately not wired in v1.
+
+> The Premium page itself was left untouched in the free version (2026-11-10): its copy still lists routines, extra bags and the sounds pack as paid features, but those gates were removed — bags, slots, routines and all four sounds are free. The page copy is stale until the Premium page is revised.
 
 ### Info / Credits (`InfoScreen.kt`)
 "CREDITS" header. Identity row: 96 dp pixel "K" monogram, 25 sp "Kaizenly", 13 sp tagline "Better every day." Four 120 dp link cards in blockit's grid: **Instagram · X · GitHub · Website** (Instagram `arain.offi`, GitHub `nadeemdevapps`; X and Website URLs are placeholders pending user input). Nine 6 dp divider squares, then "kaizenly <version>" pinned at the bottom.
@@ -245,10 +249,10 @@ Last step / all granted → `SlideToAction` "SLIDE TO START". Footer: Privacy po
 | Aspect | Detail |
 |---|---|
 | Format | Single JSON object: `format: "kaizenly-backup"`, `version: 1`, `exportedAt`, `appVersion`, `sessions[]`, `appUsage[]`, `prefs{}`. |
-| Included | Sessions (start/end, planned, actual seconds, bag, completed, parachute, day), app-usage rows, display name, onboarding flag, active bag + all 6 slots × 3 bags, all 3 routines (enabled, name, days, minutes, hour, minute), streak state (`streakSince`, `bestStreak`, `streak5_since`, repaired days), purchases (premium, sounds, sixth slot, parachutes), settings (theme, haptics, keep-screen-on, DND, streak reminders, routine-own-bag, sound index/on). |
+| Included | Sessions (start/end, planned, actual seconds, bag, completed, parachute, day), app-usage rows, display name, onboarding flag, active bag + all 6 slots × 3 bags, all 3 routines (enabled, name, days, minutes, hour, minute), streak state (`streakSince`, `bestStreak`, `streak5_since`, repaired days), purchases (premium, sounds, sixth slot, parachutes + `parachutesSig`), parachute streak (`parachuteStreak`, `parachuteStreakLastDay`, `parachuteStreakSig`), settings (theme, haptics, keep-screen-on, DND, streak reminders, routine-own-bag, sound index/on). |
 | Excluded | Active-session timer state, settings-pass / protection flags, celebration pending, widget presets (keyed per AppWidget id). |
-| Import | **Validate-then-write**: `parse()` is pure and validates format/version/types; nothing is mutated until the whole file is understood. Then DB is cleared and rewritten, prefs are applied, session/celebration flags reset, reserve repair runs, routines/reminders/widgets are refreshed. |
-| Tests | `core/BackupParseTest` (10 rejection/acceptance paths) + a device round-trip (9 sessions, 25 pref keys). |
+| Import | **Validate-then-write**: `parse()` is pure and validates format/version/types; nothing is mutated until the whole file is understood. Then DB is cleared and rewritten, prefs are applied, session/celebration flags reset, reserve repair runs, routines/reminders/widgets are refreshed. Parachute currency is verified against its HMAC signature on import: a tampered or unsigned count/streak resets to 0 (fail-closed) — only the currency and its streak reset; sessions, bags, routines and settings still import normally. A backup with no parachute key keeps the current balance; a pre-signature backup (no `parachutesSig`) resets the balance to 0. |
+| Tests | `core/BackupParseTest` (10 rejection/acceptance paths) + `core/ParachuteStreakTest` (award curve, streak reset, signature resolution) + a device round-trip (9 sessions, 25 pref keys). |
 
 ---
 
@@ -303,7 +307,7 @@ Widget editor (`WidgetWheelActivity`) uses the platform `performHapticFeedback(L
 - Four sounds in order: **RAIN · WAVES · WHITE NOISE · CITY** (`soundIndex` 0–3).
 - 44.1 kHz `AudioTrack`, 2048-sample mono blocks written as interleaved stereo; per-sound synthesis, crossfade between picks, audio-focus duck with retry, session fade window 15–90 s (`total × 1 %` clamped), "air" factor 0.25–1.0.
 - Output chain: successive DC blockers → peak follower (0.99993 decay, 0.22 ceiling) → `tanh` knee at 0.35 → ×32000. Speaker pole 0.969150, other routes 0.988666.
-- Never auto-plays. `LockManager.start/finish` set `soundOn = false` and stop the engine. Non-premium can only use rain (index 0).
+- Never auto-plays. `LockManager.start/finish` set `soundOn = false` and stop the engine. All four sounds are free in the initial version (the sounds add-on gate was removed).
 - `SoundSynthTest` asserts finite / audible / bounded output and crossfade behaviour.
 
 ---
@@ -352,8 +356,9 @@ The routine toggle asks for "Alarms & reminders" access when it is missing.
 
 These are honest open items, not hidden behaviour:
 
-1. **Delete account**, **Google sign-in**, **Privacy Policy** and **Terms of Service** in the
-   Profile sheet are placeholders (toast / TODO).
+1. **Delete account**, **Privacy Policy** and **Terms of Service** in the
+   Profile sheet are placeholders (toast / TODO). (Google sign-in and "Leave a
+   review" were removed in the free version, 2026-11-10.)
 2. X and Website URLs in Info are placeholders pending user input.
 3. Tower multi-floor scrubber and streak-widget overflow are not yet live-verified (device
    history too short; a 1-year backup exists for testing).
@@ -362,6 +367,9 @@ These are honest open items, not hidden behaviour:
 6. Billing / Play Integrity / Firebase are intentionally absent; purchases and premium are
    local flags (documented in `kaizenly/SPEC.md` §10–§11).
 7. App-usage table is stored and backed up but no UI reads it yet.
+8. Premium page copy is stale: it still lists routines, extra bags and the sounds pack as
+   paid features, but those gates were removed in the free version (2026-11-10); the page
+   itself was deliberately left untouched.
 
 ---
 
@@ -372,6 +380,7 @@ These are honest open items, not hidden behaviour:
 | Session model, timer, presets, wheel, block screen, enforcement, celebration, bags, picker, routines, stats, tower, settings, onboarding, profile layout, premium flow, sounds, widgets, haptics timings, theme palettes | **[B]** blockit 2.2.7 |
 | 30-minute break + scaled full-exit cost, break pill/read-only sheet | **[K]** Kaizenly (2026-11-05) |
 | Backup export/import (JSON format v1) | **[K]** Kaizenly |
+| Parachute streak rewards + backup signature verification (anti-tamper) | **[K]** Kaizenly (2026-11-10) |
 | Custom in-app toast (`ToastManager` / `KaizenToast`) | **[K]** Kaizenly polish |
 | Kaizenly branding, pixel wordmark, DM Sans, Info/Credits page, app icon | **[K]** Kaizenly |
 | Session “exit” sheet copy, break notification strings | **[K]** Kaizenly |

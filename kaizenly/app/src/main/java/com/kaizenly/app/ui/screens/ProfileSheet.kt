@@ -1,7 +1,6 @@
 package com.kaizenly.app.ui.screens
 
 import android.content.Intent
-import android.net.Uri
 import com.kaizenly.app.core.ToastManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,7 +34,6 @@ import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Icon
@@ -57,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kaizenly.app.core.Prefs
+import com.kaizenly.app.ui.components.ChuteToken
 import com.kaizenly.app.ui.components.PressScale
 import com.kaizenly.app.ui.components.rememberKaizenHaptics
 import com.kaizenly.app.ui.theme.LocalKaizenColors
@@ -72,8 +71,10 @@ import kotlinx.coroutines.launch
  * - Bottom handle: 28 dp frame with 36 × 5 dp bar, α 0.5
  * - Content scrolls
  * - PASSENGER eyebrow, avatar + masked account (single `•  •  •  •  •  •` string)
- * - Six HapticCard rows (Premium row hidden when premium)
- * - Account block: Sign in / Exit + Delete account
+ * - Rows: Settings and theme · Share App · Take the tour again ·
+ *   How to get parachutes · Premium (hidden when premium) · Add-on
+ * - Account block: signed in → Exit / Delete account (no sign-in button:
+ *   the app has no account)
  * - Legal line
  * - Row press: 0.955/90ms → 1.0/240ms Overshoot(2.4)
  */
@@ -88,6 +89,7 @@ fun ProfileSheet(
     val c = LocalKaizenColors.current
     val context = LocalContext.current
     var drag by remember { mutableFloatStateOf(0f) }
+    var parachuteHelp by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
     val isSignedIn = remember { prefs.displayName.trim().isNotEmpty() }
     val premium = remember { prefs.premium }
@@ -104,23 +106,6 @@ fun ProfileSheet(
             context.startActivity(Intent.createChooser(intent, "Share App"))
         } catch (_: Throwable) {
             ToastManager.show("Nothing to share with")
-        }
-    }
-
-    fun review() {
-        val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${context.packageName}"))
-        val web = Intent(
-            Intent.ACTION_VIEW,
-            Uri.parse("https://play.google.com/store/apps/details?id=${context.packageName}")
-        )
-        try {
-            context.startActivity(market)
-        } catch (_: Throwable) {
-            try {
-                context.startActivity(web)
-            } catch (_: Throwable) {
-                ToastManager.show("Play Store is not available")
-            }
         }
     }
 
@@ -202,14 +187,14 @@ fun ProfileSheet(
             }
             Spacer(Modifier.height(24.dp))
 
-            // Six rows - Premium row hidden when premium
+            // Rows - Premium row hidden when premium
             ProfileRow("Settings and theme", Icons.Rounded.Settings, onOpenSettings)
             Spacer(Modifier.height(6.dp))
             ProfileRow("Share App", Icons.Rounded.Share, ::share)
             Spacer(Modifier.height(6.dp))
-            ProfileRow("Leave a review", Icons.Rounded.Star, ::review)
-            Spacer(Modifier.height(6.dp))
             ProfileRow("Take the tour again", Icons.Rounded.Timeline, onOpenTour)
+            Spacer(Modifier.height(6.dp))
+            ProfileChuteRow("How to get parachutes") { parachuteHelp = true }
             Spacer(Modifier.height(6.dp))
             if (!premium) {
                 ProfileRow("Premium", Icons.Rounded.WorkspacePremium) { onOpenPremium(0) }
@@ -219,7 +204,8 @@ fun ProfileSheet(
 
             Spacer(Modifier.height(24.dp))
 
-            // Account block
+            // Account block: signed in → Exit / Delete account. There is no
+            // sign-in button — the app has no account.
             if (isSignedIn) {
                 // Signed in: Exit + Delete account (18dp radius, 12dp apart)
                 Row(
@@ -295,28 +281,6 @@ fun ProfileSheet(
                         }
                     }
                 }
-            } else {
-                // Signed out: Sign in with Google (full width, 52dp, 18dp radius)
-                PressScale(onClick = {
-                    ToastManager.show("Opening the Google menu.")
-                    // TODO: Google Sign-In
-                }) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(c.cream),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            "Sign in with Google",
-                            color = c.background,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
             }
 
             Spacer(Modifier.height(16.dp))
@@ -381,6 +345,12 @@ fun ProfileSheet(
 
             Spacer(Modifier.navigationBarsPadding())
         }
+
+        ParachuteHelpSheet(
+            prefs = prefs,
+            visible = parachuteHelp,
+            onDismiss = { parachuteHelp = false }
+        )
     }
 }
 
@@ -412,6 +382,44 @@ private fun ProfileRow(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(icon, contentDescription = null, tint = c.cream, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(16.dp))
+                Text(label, color = c.cream, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+/** Same row chrome, with the app's own parachute glyph instead of an icon. */
+@Composable
+private fun ProfileChuteRow(
+    label: String,
+    onClick: () -> Unit,
+) {
+    val c = LocalKaizenColors.current
+    val haptics = rememberKaizenHaptics()
+    val hapticsEnabled = LocalKaizenHaptics.current
+
+    PressScale(onClick = {
+        if (hapticsEnabled) haptics.tap()
+        onClick()
+    }) { m ->
+        Box(
+            m
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(c.surfaceVariant)
+                .padding(16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ChuteToken(
+                    modifier = Modifier.size(22.dp),
+                    background = c.cream,
+                    glyph = c.background
+                )
                 Spacer(Modifier.width(16.dp))
                 Text(label, color = c.cream, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }

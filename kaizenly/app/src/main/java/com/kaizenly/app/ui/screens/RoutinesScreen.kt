@@ -134,7 +134,6 @@ fun RoutinesScreen(
     prefs: Prefs,
     revision: Int,
     onRevision: () -> Unit,
-    onOpenPremium: () -> Unit,
     onOpenBags: () -> Unit,
     haptics: KaizenHaptics,
     modifier: Modifier = Modifier,
@@ -156,7 +155,6 @@ fun RoutinesScreen(
     revision // prefs is not observable; the shell bumps this when anything changes
 
     val selected = prefs.lastRoutineTab
-    val unlocked = prefs.premium
     val enabled = prefs.routineEnabled(selected)
     val hour = prefs.routineHour(selected)
     val minute = prefs.routineMinute(selected)
@@ -222,10 +220,6 @@ fun RoutinesScreen(
     }
 
     fun armRoutine() {
-        if (!unlocked) {
-            onOpenPremium()
-            return
-        }
         if (prefs.parachutes < 1) {
             ToastManager.show("The routine requires at least one parachute")
             return
@@ -401,9 +395,6 @@ fun RoutinesScreen(
                         if (!next) {
                             disableNow()
                             true
-                        } else if (!unlocked) {
-                            onOpenPremium()
-                            false
                         } else if (prefs.parachutes < 1) {
                             ToastManager.show("The routine requires at least one parachute")
                             false
@@ -421,7 +412,7 @@ fun RoutinesScreen(
                             }
                         }
                     },
-                    locked = !unlocked,
+                    locked = false,
                     width = 72.dp,
                     height = 128.dp,
                     background = c.surfaceVariant,

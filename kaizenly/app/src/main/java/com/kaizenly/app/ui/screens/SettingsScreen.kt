@@ -295,17 +295,15 @@ fun SettingsScreen(
                 title = "Each routine, its own bag",
                 desc = "Routine 1 uses bag 1, routine 2 uses bag 2, routine 3 uses bag 3. " +
                     "When the automatic session ends, the bag you had in hand comes back.",
-                checked = premium && prefs.routineOwnBag,
-                locked = !premium,
+                checked = prefs.routineOwnBag,
+                locked = false,
                 titleSize = titleSize,
                 descSize = descSize,
                 descLine = descLine,
                 margin = rowMargin,
                 onCheckedChange = { next ->
-                    if (!premium) onOpenPremium() else {
-                        prefs.routineOwnBag = next
-                        onRevision()
-                    }
+                    prefs.routineOwnBag = next
+                    onRevision()
                 }
             )
             Spacer(Modifier.height(spacer))

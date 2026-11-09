@@ -23,7 +23,14 @@ import org.json.JSONObject
  *  - routines (enabled, name, days, minutes, time),
  *  - streak state (streakSince, bestStreak, streak5Since, repaired days),
  *  - purchases (premium, sounds, sixth slot, parachutes),
+ *  - parachute streak (streak, last qualifying day),
  *  - settings (theme, haptics, screen-on, DND, streak reminders, routine bags, sound).
+ *
+ * Parachute currency and its streak are HMAC-signed (see [ParachuteSigner]):
+ * the signature travels with the count in the backup, and import verifies it.
+ * A tampered or unsigned count/streak resets to 0 (fail-closed); only the
+ * currency and its streak reset — sessions, bags, routines and settings
+ * still import normally.
  *
  * What is excluded and why:
  *  - active-session state (sessionEndAt, secondsToEnd, ...): a timer cannot
@@ -130,7 +137,13 @@ object BackupManager {
         p.put("premium", prefs.premium)
         p.put("soundsOwned", prefs.soundsOwned)
         p.put("sixthSlotOwned", prefs.sixthSlotOwned)
+        // Parachute currency is signed: the signature travels with the count so
+        // an edited backup cannot mint parachutes on import.
         p.put("parachutes", prefs.parachutes)
+        p.put("parachutesSig", prefs.parachuteSignature())
+        p.put("parachuteStreak", prefs.parachuteStreakStored)
+        p.put("parachuteStreakLastDay", prefs.parachuteStreakLastDay)
+        p.put("parachuteStreakSig", prefs.parachuteStreakSignature())
 
         // Settings.
         p.put("themeMode", prefs.themeMode)
@@ -211,7 +224,25 @@ object BackupManager {
             prefs.premium = p.optBoolean("premium", prefs.premium)
             prefs.soundsOwned = p.optBoolean("soundsOwned", prefs.soundsOwned)
             prefs.sixthSlotOwned = p.optBoolean("sixthSlotOwned", prefs.sixthSlotOwned)
-            prefs.parachutes = p.optInt("parachutes", prefs.parachutes)
+            // Parachute currency is signed. A count without a matching signature
+            // is treated as tampered and resets to 0 (fail-closed); only the
+            // currency and its streak reset — sessions, bags, routines and
+            // settings still import normally. A backup with no parachute key
+            // at all keeps the current balance.
+            if (p.has("parachutes")) {
+                prefs.parachutes = resolveImportedParachutes(
+                    p.optInt("parachutes", 0),
+                    p.optString("parachutesSig", null)
+                )
+            }
+            if (p.has("parachuteStreak")) {
+                val (streak, lastDay) = resolveImportedStreak(
+                    p.optInt("parachuteStreak", 0),
+                    p.optString("parachuteStreakLastDay", ""),
+                    p.optString("parachuteStreakSig", null)
+                )
+                prefs.importParachuteStreak(streak, lastDay)
+            }
 
             prefs.themeMode = p.optInt("themeMode", prefs.themeMode)
             prefs.haptics = p.optBoolean("haptics", prefs.haptics)

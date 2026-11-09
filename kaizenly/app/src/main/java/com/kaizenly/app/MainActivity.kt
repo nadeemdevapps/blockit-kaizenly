@@ -338,10 +338,6 @@ private fun KaizenlyRoot(
                                     revision++
                                 }
                             },
-                            onBuyParachutes = { count, _ ->
-                                prefs.parachutes = prefs.parachutes + count
-                                revision++
-                            },
                             onRoutineChanged = {
                                 RoutineScheduler.rescheduleAll(context)
                                 revision++

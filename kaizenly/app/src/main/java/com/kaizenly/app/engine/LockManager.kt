@@ -309,6 +309,10 @@ object LockManager {
                     breakSeconds = breakMs / 1000L
                 )
             }
+            // Parachute streak: a session of 30+ actual minutes qualifies the day.
+            // Same actual-seconds computation as the session record above.
+            val actualSeconds = ((now - current.startedAt - breakMs) / 1000L).coerceAtLeast(0L)
+            prefs.recordParachuteSession(actualSeconds, now)
             prefs.celebrationMinutes = (((now - current.startedAt - breakMs) / 60_000L)
                 .toInt()).coerceIn(0, 24 * 60)
             prefs.celebrationSos = parachute || current.usedParachute

@@ -2,9 +2,6 @@ package com.kaizenly.app.core
 
 import android.content.Context
 import android.content.SharedPreferences
-import java.util.Locale
-import javax.crypto.Mac
-import javax.crypto.spec.SecretKeySpec
 
 /**
  * Single source of truth for persisted user state.
@@ -30,12 +27,12 @@ class Prefs private constructor(context: Context) {
 
     // ---------------------------------------------------------------- bags
 
-    /** 0..2. Free users are pinned to bag 0 (verified: d8.h.d()). */
+    /** 0..2. All three bags are free in the initial version. */
     var activeBag: Int
         get() {
             val bag = sp.getInt(K_ACTIVE_BAG, 0)
             if (bag < 0 || bag >= MAX_BAGS) return 0
-            return if (bag > 0 && !premium) 0 else bag
+            return bag
         }
         set(value) = sp.edit().putInt(K_ACTIVE_BAG, value.coerceIn(0, MAX_BAGS - 1)).apply()
 
@@ -67,9 +64,9 @@ class Prefs private constructor(context: Context) {
         sp.edit().putString(keyWhitelist(bag), list.joinToString(SEP)).apply()
     }
 
-    /** Verified free/premium split: first 3 bag entries free, all 6 with bag_six_owned. */
+    /** All 6 bag entries are free in the initial version. */
     fun allowedBagPackages(bag: Int = activeBag): List<String> =
-        slots(bag).take(if (sixthSlotOwned) SLOTS_PER_BAG else FREE_SLOTS).filter { it.isNotBlank() }
+        slots(bag).take(SLOTS_PER_BAG).filter { it.isNotBlank() }
 
     // ---------------------------------------------------------------- session
 
@@ -179,7 +176,7 @@ class Prefs private constructor(context: Context) {
         get() {
             val count = sp.getInt(K_PARACHUTE_COUNT, 0)
             val sig = sp.getString(K_PARACHUTE_SIG, null) ?: return count.also { writeParachutes(it) }
-            return if (sig == signParachutes(count)) count else 0.also { writeParachutes(0) }
+            return if (ParachuteSigner.verifyParachutes(count, sig)) count else 0.also { writeParachutes(0) }
         }
         set(value) {
             val safe = value.coerceIn(0, 99)
@@ -189,7 +186,7 @@ class Prefs private constructor(context: Context) {
     private fun writeParachutes(count: Int) {
         sp.edit()
             .putInt(K_PARACHUTE_COUNT, count)
-            .putString(K_PARACHUTE_SIG, signParachutes(count))
+            .putString(K_PARACHUTE_SIG, ParachuteSigner.signParachutes(count))
             .apply()
     }
 
@@ -200,14 +197,78 @@ class Prefs private constructor(context: Context) {
         return true
     }
 
-    private fun signParachutes(count: Int): String = try {
-        val key = ByteArray(KEY_A.size) { i -> (KEY_A[i].toInt() xor KEY_B[i % KEY_B.size].toInt()).toByte() }
-        val mac = Mac.getInstance("HmacSHA256")
-        mac.init(SecretKeySpec(key, "HmacSHA256"))
-        mac.doFinal("parachute:$count".toByteArray(Charsets.UTF_8))
-            .joinToString("") { String.format(Locale.US, "%02x", it) }
-    } catch (_: Exception) {
-        "unsupported"
+    /** Current signature, for backup export. */
+    fun parachuteSignature(): String = ParachuteSigner.signParachutes(parachutes)
+
+    // ------------------------------------------------- parachute streak (free rewards)
+
+    /**
+     * Consecutive qualifying days for the parachute reward. A qualifying day
+     * has at least one session of [PARACHUTE_QUALIFYING_SECONDS] actual
+     * focus. The read applies the gap rule: a run whose last qualifying day
+     * is older than yesterday reads as 0, even though the stored value only
+     * changes on the next qualifying session. Tower reserves never save it.
+     */
+    val parachuteStreak: Int
+        get() {
+            val (streak, lastDay) = parachuteStreakRaw
+            return effectiveParachuteStreak(streak, lastDay, TimeUtils.dayKey())
+        }
+
+    /** Raw stored streak, for backup export only (may read stale after a miss). */
+    val parachuteStreakStored: Int
+        get() = parachuteStreakRaw.first
+
+    /** Last qualifying day ("yyyy-MM-dd"), for backup export only. */
+    val parachuteStreakLastDay: String
+        get() = parachuteStreakRaw.second
+
+    /** Current streak signature, for backup export. */
+    fun parachuteStreakSignature(): String =
+        ParachuteSigner.signStreak(parachuteStreakRaw.first, parachuteStreakRaw.second)
+
+    private var parachuteStreakRaw: Pair<Int, String>
+        get() {
+            val streak = sp.getInt(K_PARACHUTE_STREAK, 0)
+            val lastDay = sp.getString(K_PARACHUTE_STREAK_DAY, "") ?: ""
+            val sig = sp.getString(K_PARACHUTE_STREAK_SIG, null)
+                ?: return Pair(streak, lastDay).also { writeParachuteStreak(it) }
+            return if (ParachuteSigner.verifyStreak(streak, lastDay, sig)) Pair(streak, lastDay)
+            else Pair(0, "").also { writeParachuteStreak(Pair(0, "")) }
+        }
+        set(value) = writeParachuteStreak(value)
+
+    private fun writeParachuteStreak(state: Pair<Int, String>) {
+        val safe = state.first.coerceAtLeast(0)
+        sp.edit()
+            .putInt(K_PARACHUTE_STREAK, safe)
+            .putString(K_PARACHUTE_STREAK_DAY, state.second)
+            .putString(K_PARACHUTE_STREAK_SIG, ParachuteSigner.signStreak(safe, state.second))
+            .apply()
+    }
+
+    /** Restore a verified streak state from a backup (already fail-closed). */
+    fun importParachuteStreak(streak: Int, lastDay: String) {
+        writeParachuteStreak(streak.coerceAtLeast(0) to lastDay)
+    }
+
+    /**
+     * Record a finished session's actual focus seconds. Grants the parachute
+     * award when the day qualifies. Returns the award granted (0 when the
+     * session was too short or today was already counted).
+     */
+    fun recordParachuteSession(actualSeconds: Long, now: Long = System.currentTimeMillis()): Int {
+        if (actualSeconds < PARACHUTE_QUALIFYING_SECONDS) return 0
+        val today = TimeUtils.dayKey(now)
+        val advanced = advanceParachuteStreak(
+            parachuteStreakRaw.first,
+            parachuteStreakRaw.second,
+            today
+        ) ?: return 0
+        parachuteStreakRaw = advanced
+        val award = parachuteAwardForStreakDay(advanced.first)
+        if (award > 0) parachutes = parachutes + award
+        return award
     }
 
     // ---------------------------------------------------------------- routines
@@ -277,14 +338,14 @@ class Prefs private constructor(context: Context) {
         get() = sp.getBoolean(K_STREAK_REMINDERS, true)
         set(value) = sp.edit().putBoolean(K_STREAK_REMINDERS, value).apply()
 
-    /** Routine 1..3 each use their own bag when this setting is on (premium). */
+    /** Routine 1..3 each use their own bag when this setting is on (free). */
     var routineOwnBag: Boolean
         get() = sp.getBoolean(K_ROUTINE_OWN_BAG, false)
         set(value) = sp.edit().putBoolean(K_ROUTINE_OWN_BAG, value).apply()
 
     /** Verified `k4.e.c`: switches the bag for a routine, remembering the one in hand. */
     fun applyRoutineBag(routine: Int) {
-        if (!routineOwnBag || !premium) return
+        if (!routineOwnBag) return
         if (routine !in 0 until MAX_BAGS) return
         val current = activeBag.coerceIn(0, MAX_BAGS - 1)
         if (current == routine) return
@@ -370,7 +431,6 @@ class Prefs private constructor(context: Context) {
         private const val NAME = "kaizenly"
         private const val SEP = "\u001F"
         const val SLOTS_PER_BAG = 6
-        const val FREE_SLOTS = 3
         const val MAX_BAGS = 3
         const val MAX_SETTINGS_PASSES = 3
         const val SETTINGS_PASS_MS = 60_000L
@@ -399,6 +459,9 @@ class Prefs private constructor(context: Context) {
         private const val K_SIXTH = "bag_six_owned"
         private const val K_PARACHUTE_COUNT = "parachute_count"
         private const val K_PARACHUTE_SIG = "parachute_sig"
+        private const val K_PARACHUTE_STREAK = "parachute_streak"
+        private const val K_PARACHUTE_STREAK_DAY = "parachute_streak_day"
+        private const val K_PARACHUTE_STREAK_SIG = "parachute_streak_sig"
         private const val K_DND = "dnd_during_session"
         private const val K_DND_PREV = "dnd_previous_filter"
         private const val K_HAPTICS = "haptics"
@@ -422,10 +485,6 @@ class Prefs private constructor(context: Context) {
         private const val K_CELEB_SOS = "celebration_sos"
 
         private fun keyWhitelist(bag: Int) = "whitelist_$bag"
-
-        // Not a security boundary: tamper resistance only, same idea as a checksum.
-        private val KEY_A = "kaizenly.parachute".toByteArray(Charsets.UTF_8)
-        private val KEY_B = byteArrayOf(19, 7, 42, 91, 3, 55, 12, 77, 34, 9, 61, 25, 88, 14, 6, 70, 31)
 
         @Volatile
         private var instance: Prefs? = null

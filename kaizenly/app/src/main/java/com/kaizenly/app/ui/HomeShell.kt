@@ -101,7 +101,6 @@ fun HomeShell(
     onOpenPremium: () -> Unit,
     onNeedPermission: () -> Unit,
     onStartSession: (Int) -> Unit,
-    onBuyParachutes: (Int, Int) -> Unit,
     onRoutineChanged: () -> Unit,
     initialMinutes: Int? = null,
     initialShowTower: Boolean = false,
@@ -281,16 +280,13 @@ fun HomeShell(
                 1 -> BagsScreen(
                     prefs = prefs,
                     revision = revision,
-                    onRevision = onRevision,
-                    onOpenPremium = onOpenPremium,
-                    onBuyParachutes = onBuyParachutes
+                    onRevision = onRevision
                 )
 
                 2 -> RoutinesScreen(
                     prefs = prefs,
                     revision = revision,
                     onRevision = onRevision,
-                    onOpenPremium = onOpenPremium,
                     onOpenBags = { scope.launch { pager.animateScrollToPage(1) } },
                     haptics = haptics
                 )
