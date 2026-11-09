@@ -338,11 +338,11 @@ class PresetWidgetProvider : AppWidgetProvider() {
 
     private fun inkVariant(dark: Boolean): Int = if (dark) INK_DARK else INK_LIGHT
 
-    private val INK_DARK = 0xFFFBECE1.toInt()
-    private val INK_LIGHT = 0xFF2C2A29.toInt()
+    private val INK_DARK = 0xFFECFBE1.toInt()
+    private val INK_LIGHT = 0xFF2A2C29.toInt()
     private val ON_ACCENT = 0xFF1C2D28.toInt()
-    private val LOCK_DARK = 0xFF9A8E86.toInt()
-    private val LOCK_LIGHT = 0xFF787170.toInt()
+    private val LOCK_DARK = 0xFF8E9A86.toInt()
+    private val LOCK_LIGHT = 0xFF717870.toInt()
 
     private fun darkTheme(context: Context, prefs: Prefs): Boolean = when (prefs.themeMode) {
         2 -> true

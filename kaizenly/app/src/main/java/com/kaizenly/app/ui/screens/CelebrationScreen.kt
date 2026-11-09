@@ -81,11 +81,11 @@ import kotlin.math.cos
 import kotlin.math.min
 
 // Verified celebration colours (`_include_session2.xml` celebMiddle + HomeActivity.u0).
-private val CelebCard = Color(0xFF1E1C1A)
-private val CelebLabel = Color(0xFF6E6862)
+private val CelebCard = Color(0xFF1A1E1C)
+private val CelebLabel = Color(0xFF686E62)
 private val CelebAccent = Color(0xFF1DBF3A)
-private val CelebFuture = Color(0xFF2A2723)
-private val CelebMissed = Color(0xFF3A3733)
+private val CelebFuture = Color(0xFF272A23)
+private val CelebMissed = Color(0xFF373A33)
 
 // Week tile states, in the order `HomeActivity.u0` decides them.
 private const val WEEK_EMPTY = 0

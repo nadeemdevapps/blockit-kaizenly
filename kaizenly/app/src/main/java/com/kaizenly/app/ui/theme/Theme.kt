@@ -24,13 +24,15 @@ import androidx.compose.ui.unit.sp
 import com.kaizenly.app.R
 
 /**
- * Neutrals copied from the live app's night/light resources (values/colors.xml
- * and values-night/colors.xml). The accent family is Kaizenly's own yellow-green
- * (2026-11-09): sampled from a reference screenshot — pale green #CBE8C3,
- * action green #27F24C (user-picked, 2026-11-09) / deep #1DBF3A, dark green
- * #1C2D28 — replacing blockit's orange so the app no longer looks like the
- * target app. The first green revision (#589E47 / #3C732E) was too dull next
- * to orange's punch; #27F24C restores the bright, attention-grabbing peak.
+ * Neutrals are Kaizenly's own (2026-11-10): the same faint tint BlockIt used,
+ * but green instead of brown/orange — green is the max channel, same lightness
+ * and same tint strength, so the tint stays barely noticeable. The accent family
+ * is Kaizenly's own yellow-green (2026-11-09): sampled from a reference
+ * screenshot — pale green #CBE8C3, action green #27F24C (user-picked, 2026-11-09)
+ * / deep #1DBF3A, dark green #1C2D28 — replacing blockit's orange so the app no
+ * longer looks like the target app. The first green revision (#589E47 / #3C732E)
+ * was too dull next to orange's punch; #27F24C restores the bright,
+ * attention-grabbing peak.
  */
 @Immutable
 data class KaizenColors(
@@ -67,23 +69,23 @@ val Overshoot30 = CubicBezierEasing(0.30f, 1.72f, 0.56f, 1f)
 
 private val Dark = KaizenColors(
     dark = true,
-    background = Color(0xFF201D1A),
-    surfaceBright = Color(0xFF332A27),
-    surfaceVariant = Color(0xFF272320),
-    sheet = Color(0xFF2E2A26),
+    background = Color(0xFF1D201A),
+    surfaceBright = Color(0xFF2A3327),
+    surfaceVariant = Color(0xFF232720),
+    sheet = Color(0xFF2A2E26),
     accent = Color(0xFF27F24C),
     accentDeep = Color(0xFF1DBF3A),
-    cream = Color(0xFFFBECE1),
-    creamVariant = Color(0xFFFAE4D3),
+    cream = Color(0xFFECFBE1),
+    creamVariant = Color(0xFFE4FAD3),
     peach = Color(0xFFCBE8C3),
     onPeach = Color(0xFF1C2D28),
     selectedPill = Color(0xFFCBE8C3),
     onSelectedPill = Color(0xFF1C2D28),
-    outline = Color(0xFF807A7A),
-    muted = Color(0xFF9C908A),
-    presetSelected = Color(0xFFB4A9A0),
-    presetSelectedText = Color(0xFF3B332E),
-    navBackground = Color(0xFF2E2724),
+    outline = Color(0xFF7A807A),
+    muted = Color(0xFF909C8A),
+    presetSelected = Color(0xFFA9B4A0),
+    presetSelectedText = Color(0xFF333B2E),
+    navBackground = Color(0xFF272E24),
     danger = Color(0xFFFF6B57),
 )
 
@@ -95,16 +97,16 @@ private val Light = KaizenColors(
     sheet = Color(0xFFE0E0E0),
     accent = Color(0xFF1DBF3A),
     accentDeep = Color(0xFF17992F),
-    cream = Color(0xFF2C2A29),
-    creamVariant = Color(0xFF787170),
-    peach = Color(0xFF615B5A),
-    onPeach = Color(0xFFF4EFEE),
+    cream = Color(0xFF2A2C29),
+    creamVariant = Color(0xFF717870),
+    peach = Color(0xFF5B615A),
+    onPeach = Color(0xFFEFF4EE),
     selectedPill = Color(0xFFCBE8C3),
     onSelectedPill = Color(0xFF1C2D28),
-    outline = Color(0xFF615B5A),
-    muted = Color(0xFF787170),
-    presetSelected = Color(0xFF615B5A),
-    presetSelectedText = Color(0xFFF4EFEE),
+    outline = Color(0xFF5B615A),
+    muted = Color(0xFF717870),
+    presetSelected = Color(0xFF5B615A),
+    presetSelectedText = Color(0xFFEFF4EE),
     navBackground = Color(0xFFFFFFFF),
     danger = Color(0xFFB3261E),
 )

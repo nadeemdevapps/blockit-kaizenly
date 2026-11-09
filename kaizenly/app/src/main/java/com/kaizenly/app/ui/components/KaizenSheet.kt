@@ -155,7 +155,7 @@ private fun SheetHandle(
     ) {
         Canvas(Modifier.width(32.dp).height(4.dp).scale(handleScale.value)) {
             drawRoundRect(
-                color = Color(0xFF7C756D),
+                color = Color(0xFF757C6D),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f)
             )
         }

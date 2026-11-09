@@ -105,14 +105,14 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 // Verified blockit block-mode constants (`_include_session2.xml`, HomeActivity block state).
-private val BlockCardColor = Color(0xFF1E1C1A)
-private val BlockLabelColor = Color(0xFF6E6862)
-private val BlockSegmentEmpty = Color(0xFF3A3530)
-private val BlockBarSurface = Color(0xFF2E2A26)
-private val BlockBarPhone = Color(0xFF332A27)
+private val BlockCardColor = Color(0xFF1A1E1C)
+private val BlockLabelColor = Color(0xFF686E62)
+private val BlockSegmentEmpty = Color(0xFF353A30)
+private val BlockBarSurface = Color(0xFF2A2E26)
+private val BlockBarPhone = Color(0xFF2A3327)
 private val BlockHandleCream = Color(0xFFF3F3F3)
 // _slide_to_start.xml slideHint: @color/colorOnSurfaceVariant of the (always dark) block screen.
-private val BlockHintColor = Color(0xFFFAE4D3)
+private val BlockHintColor = Color(0xFFE4FAD3)
 
 // a9.a path interpolators.
 private val EaseA = CubicBezierEasing(0.2f, 0f, 0f, 1f)
@@ -253,7 +253,7 @@ fun BlockSessionScreen(
     }
 
     // HomeActivity.i1(boolean): denying a parachute shakes the chute card (5 dp for the
-    // extend card, 8 dp for the slide) and flashes it to #1E1C1A and back.
+    // extend card, 8 dp for the slide) and flashes it to #1A1E1C and back.
     val chuteShakeX = remember { Animatable(0f) }
     val chuteFlash = remember { Animatable(0f) }
     val blockScope = rememberCoroutineScope()
@@ -398,7 +398,7 @@ fun BlockSessionScreen(
                                     alpha = chromeAlpha
                                 },
                             color = lerp(
-                                if (prefs.parachutes > 0) BlockCardColor else Color(0x591E1C1A),
+                                if (prefs.parachutes > 0) BlockCardColor else Color(0x591A1E1C),
                                 BlockCardColor,
                                 chuteFlash.value
                             ),
@@ -499,7 +499,7 @@ fun BlockSessionScreen(
                         translationY = with(density) { infoShift.value.dp.toPx() }
                     }
                     .clip(RoundedCornerShape(24.dp))
-                    .background(Color(0xFFE8E3DF))
+                    .background(Color(0xFFE3E8DF))
                     .pointerInput(Unit) {
                         detectTapGestures { bagInfo = false }
                     }
@@ -508,7 +508,7 @@ fun BlockSessionScreen(
                 Text(
                     "These are the apps that stay usable during a block. " +
                         "You choose them before, in the Bag section.",
-                    color = Color(0xFF1E1C1A),
+                    color = Color(0xFF1A1E1C),
                     fontSize = 15.sp,
                     lineHeight = 20.sp
                 )
@@ -801,7 +801,7 @@ private fun ChuteContent(count: Int) {
 
 /**
  * Verified `d9.k` case 1 + `z8.w1` + `z8.x`: a 3000 ms hold tints the card from
- * #1E1C1A to the accent, ticks 12 times, then adds 15 minutes (max 60) and
+ * #1A1E1C to the accent, ticks 12 times, then adds 15 minutes (max 60) and
  * flashes the digits white -> accent -> white over 560 ms. A tap shorter than
  * 160 ms flashes the "HOLD" hint instead.
  */
@@ -855,7 +855,7 @@ private fun ExtendCard(
                         flash.snapTo(0f)
                     }
                     scope.launch {
-                        // w1 run(): the card snaps back to #1E1C1A at completion, only the
+                        // w1 run(): the card snaps back to #1A1E1C at completion, only the
                         // scale springs back (220 ms, Overshoot 2.5).
                         tint.snapTo(0f)
                         scale.animateTo(1f, tween(220, easing = Overshoot25))
@@ -1448,7 +1448,7 @@ private fun BlockBar(
                     Icon(
                         Icons.Filled.Call,
                         contentDescription = "Phone",
-                        tint = Color(0xFFFBECE1),
+                        tint = Color(0xFFECFBE1),
                         modifier = Modifier.size(24.dp)
                     )
                 }

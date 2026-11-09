@@ -95,7 +95,7 @@ object OverlayController {
 
         val text = TextView(ctx).apply {
             text = "00:00"
-            setTextColor(Color.parseColor("#E9E4D8"))
+            setTextColor(Color.parseColor("#E4E9D8"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             includeFontPadding = false

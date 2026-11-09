@@ -222,10 +222,10 @@ class StreakWidgetProvider : AppWidgetProvider() {
         /** Dark ink of the glass cards, or the light palette equivalent.
          *  Quiet cells are `colorOnSurface` at 16 % alpha, exactly like
          *  `res/color/widget_tile_quiet.xml`. */
-        private val INK_DARK = 0xFFFBECE1.toInt()
-        private val INK_LIGHT = 0xFF2C2A29.toInt()
-        private val QUIET_DARK = 0x29FBECE1
-        private val QUIET_LIGHT = 0x662C2A29
+        private val INK_DARK = 0xFFECFBE1.toInt()
+        private val INK_LIGHT = 0xFF2A2C29.toInt()
+        private val QUIET_DARK = 0x29ECFBE1
+        private val QUIET_LIGHT = 0x662A2C29
         private val ACCENT_DARK = 0xFF27F24C.toInt()
         private val ACCENT_LIGHT = 0xFF1DBF3A.toInt()
 

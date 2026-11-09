@@ -5,12 +5,18 @@ owns it. **No colour values were changed while writing this file.**
 
 > 2026-11-09: the orange accent family was replaced with Kaizenly's own yellow-green
 > (sampled from a reference screenshot: pale green `#CBE8C3`, action green `#589E47`,
-> deep `#3C732E`, dark green `#1C2D28`). Neutrals (backgrounds, surfaces, text) are
-> unchanged from blockit. The removed orange values are kept in §9 for history.
+> deep `#3C732E`, dark green `#1C2D28`). Neutrals (backgrounds, surfaces, text) were
+> unchanged from blockit at that point. The removed orange values are kept in §9
+> for history.
 >
 > 2026-11-09 (bright revision): the first green (`#589E47`) read too dull next to
 > orange's punch, so the accent was brightened to user-picked `#27F24C`, with deeper
 > cuts `#1DBF3A` / `#17992F` in the same hue. History in §9c.
+>
+> 2026-11-10 (neutral tint revision): the warm neutrals still read orange on close
+> look, so BlockIt's faint-tint strategy was kept but the tint hue was rotated to
+> green — same lightness, same tint strength, green now the max channel. History
+> in §9d.
 
 ---
 
@@ -39,23 +45,23 @@ Only the screen-local constants in §5 are outside that file.
 
 | Token | Hex | What it is | Main consumers |
 |---|---|---|---|
-| `background` | `#201D1A` | Page canvas, warm near-black | Root backgrounds, Session starting overlay (0.97), chevron card fill, bag slot fill, Stats selected-tab text, buttons on cream |
-| `surfaceBright` | `#332A27` | Raised "glass" surface, warm brown | Timer glass, bag suitcase, routine glass, Stats glass, header streak badge / parachute pill, Tower pill + help button, sheet art cards, break rows |
-| `surfaceVariant` | `#272320` | Recessed/secondary surface | Preset cards, bag body + buy tiles, routine week card + sled, Stats mode cards + wheel card, Settings cards, Info cards, Tower empty blocks |
-| `sheet` | `#2E2A26` | Sheet / dialog surface (slightly lighter) | All AlertDialogs, `KaizenBottomSheet`, App Picker, Profile sheet, widget editor |
+| `background` | `#1D201A` | Page canvas, near-black with a faint green tint | Root backgrounds, Session starting overlay (0.97), chevron card fill, bag slot fill, Stats selected-tab text, buttons on cream |
+| `surfaceBright` | `#2A3327` | Raised "glass" surface, faint green tint | Timer glass, bag suitcase, routine glass, Stats glass, header streak badge / parachute pill, Tower pill + help button, sheet art cards, break rows |
+| `surfaceVariant` | `#232720` | Recessed/secondary surface | Preset cards, bag body + buy tiles, routine week card + sled, Stats mode cards + wheel card, Settings cards, Info cards, Tower empty blocks |
+| `sheet` | `#2A2E26` | Sheet / dialog surface (slightly lighter) | All AlertDialogs, `KaizenBottomSheet`, App Picker, Profile sheet, widget editor |
 | `accent` | `#27F24C` | **Primary vivid green** | Selected bag/dot, day toggles, slider arm + active track, +15 card tint, break pill, Tower reference/today/reserve fill, chart selection, purchase price, stat values |
 | `accentDeep` | `#1DBF3A` | **Deep vivid green** | SOS wordmark, live sound bars (with 200/255 alpha), deeper green in gradients |
-| `cream` | `#FBECE1` | **Primary text / warm white** | Body text, icons, nav/unselected glyphs, Tower day blocks, chute token fill, selected Stats tab fill, "Activate" button fill, avatar circle |
-| `creamVariant` | `#FAE4D3` | Secondary text, warm beige | Subtitles, inactive bag labels, routine labels, sheet body text, Tower labels, reserve icon, bag hint text |
+| `cream` | `#ECFBE1` | **Primary text / pale mint white** | Body text, icons, nav/unselected glyphs, Tower day blocks, chute token fill, selected Stats tab fill, "Activate" button fill, avatar circle |
+| `creamVariant` | `#E4FAD3` | Secondary text, pale mint beige | Subtitles, inactive bag labels, routine labels, sheet body text, Tower labels, reserve icon, bag hint text |
 | `peach` | `#CBE8C3` | Tertiary / unselected nav tint | Bottom-nav unselected icon colour (and Material `secondary`) |
 | `onPeach` | `#1C2D28` | Ink on peach | Material `onSecondary` only |
 | `selectedPill` | `#CBE8C3` | Bottom-nav selected pill | Nav pill background at animated alpha |
 | `onSelectedPill` | `#1C2D28` | Ink on selected pill | Selected nav icon tint |
-| `outline` | `#807A7A` | Hairlines and borders | Chevron card border, `ThinDivider`, Stats grid lines, Onboarding card borders, Info divider squares (55 %) |
-| `muted` | `#9C908A` | Tertiary text | Bag prices, inactive bag tab labels, informed hints, Info tagline/version, App Picker placeholder |
-| `presetSelected` | `#B4A9A0` | Nearest-light preset tint (currently unused) | Defined only; the preset grid uses `lerp(surfaceVariant, cream, frac)` instead |
-| `presetSelectedText` | `#3B332E` | Preset label ink candidate | `SessionScreen` contrast picker for preset labels + custom card |
-| `navBackground` | `#2E2724` | Bottom-nav card fill | Nav card behind the pill |
+| `outline` | `#7A807A` | Hairlines and borders | Chevron card border, `ThinDivider`, Stats grid lines, Onboarding card borders, Info divider squares (55 %) |
+| `muted` | `#909C8A` | Tertiary text | Bag prices, inactive bag tab labels, informed hints, Info tagline/version, App Picker placeholder |
+| `presetSelected` | `#A9B4A0` | Nearest-light preset tint (currently unused) | Defined only; the preset grid uses `lerp(surfaceVariant, cream, frac)` instead |
+| `presetSelectedText` | `#333B2E` | Preset label ink candidate | `SessionScreen` contrast picker for preset labels + custom card |
+| `navBackground` | `#272E24` | Bottom-nav card fill | Nav card behind the pill |
 | `danger` | `#FF6B57` | Error | Material `error` (reserved; no direct screen uses it) |
 
 Additional constant in the same file:
@@ -85,16 +91,16 @@ Material 3 mapping (dark): `primary=accent`, `onPrimary=cream`, `primaryContaine
 | `sheet` | `#E0E0E0` | Sheets / dialogs |
 | `accent` | `#1DBF3A` | Primary vivid green (same deep green as dark `accentDeep`) |
 | `accentDeep` | `#17992F` | Deeper vivid green (SOS, live bars) |
-| `cream` | `#2C2A29` | Primary text / ink (note: "cream" is the ink in light mode) |
-| `creamVariant` | `#787170` | Secondary text |
-| `peach` | `#615B5A` | Unselected nav tint |
-| `onPeach` | `#F4EFEE` | Ink on peach |
+| `cream` | `#2A2C29` | Primary text / ink (note: "cream" is the ink in light mode) |
+| `creamVariant` | `#717870` | Secondary text |
+| `peach` | `#5B615A` | Unselected nav tint |
+| `onPeach` | `#EFF4EE` | Ink on peach |
 | `selectedPill` | `#CBE8C3` | Nav pill |
 | `onSelectedPill` | `#1C2D28` | Selected nav ink |
-| `outline` | `#615B5A` | Borders / hairlines |
-| `muted` | `#787170` | Tertiary text |
-| `presetSelected` | `#615B5A` | Unused (see above) |
-| `presetSelectedText` | `#F4EFEE` | Preset label ink candidate |
+| `outline` | `#5B615A` | Borders / hairlines |
+| `muted` | `#717870` | Tertiary text |
+| `presetSelected` | `#5B615A` | Unused (see above) |
+| `presetSelectedText` | `#EFF4EE` | Preset label ink candidate |
 | `navBackground` | `#FFFFFF` | Nav card (verified blockit `colorSurfaceBright`) |
 | `danger` | `#B3261E` | Material error |
 
@@ -117,18 +123,18 @@ Light Material mapping differs slightly: `onPrimary=creamVariant`,
 | Bright green tile | `#C0FFB1` | Reference tile shade | Sampled from the reference screenshot (not used as a token) |
 | Red-orange | `#FF6B57` | `danger` (dark) | Material error (unchanged — functional red, not a brand colour) |
 | Brick | `#B3261E` | `danger` (light) | Material error (unchanged) |
-| Pale beige | `#FAE4D3` | `creamVariant` (dark) | The "warm" secondary ink that sits next to green |
-| Blush white | `#FBECE1` | `cream` (dark) | Warm white that pairs with green |
-| Dim beige | `#B4A9A0` | `presetSelected` (dark) | Unused preset tint |
-| Deep preset ink | `#3B332E` | `presetSelectedText` (dark) | Preset label ink |
-| Muted orange-grey | `#9C908A` | `muted` (dark) | Tertiary text (warm grey) |
+| Pale beige | `#E4FAD3` | `creamVariant` (dark) | The pale mint secondary ink that sits next to green |
+| Blush white | `#ECFBE1` | `cream` (dark) | Pale mint white that pairs with green |
+| Dim beige | `#A9B4A0` | `presetSelected` (dark) | Unused preset tint |
+| Deep preset ink | `#333B2E` | `presetSelectedText` (dark) | Preset label ink |
+| Muted orange-grey | `#909C8A` | `muted` (dark) | Tertiary text (green-grey) |
 
 Green is also **mixed at runtime**, never stored as new hex values:
 
 - Timer ink: `lerp(cream, accent, minutes / 180)` — `SessionScreen.kt` line 113.
 - Preset highlight: `lerp(surfaceVariant, cream, frac)` — `SessionScreen.kt` line 391.
 - Slider fill while armed: `accent`; while dragging: `lerp(surfaceVariant, cream, frac)` — `SessionScreen.kt` line 434.
-- Chute card tint: `lerp(#1E1C1A, accent, tint)` — `BlockScreen.kt` line 920.
+- Chute card tint: `lerp(#1A1E1C, accent, tint)` — `BlockScreen.kt` line 920.
 - Parachute pill glow: `blend(surfaceBright, accent, 0.55)` at pulse peak — `HomeShell.kt` lines 407–419.
 - Tower reserve blocks: `Color.White` + `accent`, empty = `creamVariant` blended 62 % / 30 % toward white — `TowerScreen.kt` lines 756–757.
 - Celebration normalisation: `lerp(CelebCard, Color.White, progress)` — `CelebrationScreen.kt` line 505.
@@ -137,23 +143,24 @@ Green is also **mixed at runtime**, never stored as new hex values:
 
 ## 5. Screen-local constants (not in the palette)
 
-These live beside the screen that uses them. They are deliberate blockit-sampled values
-(the block/celebration screens are pixel-locked to the reference), so edit them carefully.
+These live beside the screen that uses them. The block/celebration screens were
+pixel-locked to the reference until 2026-11-10; their neutrals are now green-tinted
+like the rest (see §9d), so edit them with the same care.
 
 ### Block screen — `ui/screens/BlockScreen.kt` (lines 108–115)
 
 | Constant | Hex | Use |
 |---|---|---|
-| `BlockCardColor` | `#1E1C1A` | Timer glass card, +15 card, chute card, sound card base |
-| `BlockLabelColor` | `#6E6862` | SEC / ENDS / labels, sound labels |
-| `BlockSegmentEmpty` | `#3A3530` | Empty +15 segments |
-| `BlockBarSurface` | `#2E2A26` | Bottom block bar pill |
-| `BlockBarPhone` | `#332A27` | Phone circle in the bottom bar |
+| `BlockCardColor` | `#1A1E1C` | Timer glass card, +15 card, chute card, sound card base |
+| `BlockLabelColor` | `#686E62` | SEC / ENDS / labels, sound labels |
+| `BlockSegmentEmpty` | `#353A30` | Empty +15 segments |
+| `BlockBarSurface` | `#2A2E26` | Bottom block bar pill |
+| `BlockBarPhone` | `#2A3327` | Phone circle in the bottom bar |
 | `BlockHandleCream` | `#F3F3F3` | Slide handle base |
-| `BlockHintColor` | `#FAE4D3` | Bag hint card text (creamVariant equivalent) |
-| inline | `#591E1C1A` | +15 card when no parachute (35 % black over card) |
-| inline | `#E8E3DF` | Bag hint card surface |
-| inline | `#FBECE1` | Hint card icon tint |
+| `BlockHintColor` | `#E4FAD3` | Bag hint card text (creamVariant equivalent) |
+| inline | `#591A1E1C` | +15 card when no parachute (35 % black over card) |
+| inline | `#E3E8DF` | Bag hint card surface |
+| inline | `#ECFBE1` | Hint card icon tint |
 | inline | `#66FFFFFF` | Hint card secondary text / icon |
 | `Color.White` | `#FFFFFF` | Wordmark, timer digits, ENDS/chute text, sound-card text, handle |
 | `Color.Black` | `#000000` | Full-screen block canvas |
@@ -162,11 +169,11 @@ These live beside the screen that uses them. They are deliberate blockit-sampled
 
 | Constant | Hex | Use |
 |---|---|---|
-| `CelebCard` | `#1E1C1A` | DONE/SOS glass, stat cards |
-| `CelebLabel` | `#6E6862` | Stat labels, non-today weekday labels |
+| `CelebCard` | `#1A1E1C` | DONE/SOS glass, stat cards |
+| `CelebLabel` | `#686E62` | Stat labels, non-today weekday labels |
 | `CelebAccent` | `#1DBF3A` | Streak flash target (matches deep green) |
-| `CelebFuture` | `#2A2723` | Future day tiles |
-| `CelebMissed` | `#3A3733` | Missed day tiles (start of flash) |
+| `CelebFuture` | `#272A23` | Future day tiles |
+| `CelebMissed` | `#373A33` | Missed day tiles (start of flash) |
 | `Color.White` | `#FFFFFF` | DONE tiles, week labels, done pill, stat values |
 | `Color.Black` | `#000000` | Canvas |
 
@@ -176,7 +183,7 @@ These live beside the screen that uses them. They are deliberate blockit-sampled
 |---|---|---|
 | `TowerScreen.kt:653` | `#1F000000` (12 % black) | Reserve indicator box behind the three blocks |
 | `TowerScreen.kt:756` | `Color.White` | Filled reserve outer square |
-| `KaizenSheet.kt:158` | `#7C756D` | Sheet drag handle |
+| `KaizenSheet.kt:158` | `#757C6D` | Sheet drag handle |
 | `KaizenSheet.kt:94` | `Color.Black` @ 50 % | Sheet scrim |
 | `AppPicker.kt:132` | `Color.Black` @ 55 % | Picker scrim |
 | `SettingsScreen.kt:634` | `Color.Black` @ 50 % | DND sheet scrim |
@@ -197,13 +204,13 @@ Widgets cannot use Compose, so they duplicate the palette as ARGB ints.
 
 | Constant | Hex | Role |
 |---|---|---|
-| `INK_DARK` | `#FBECE1` | Text ink on dark widgets (= dark `cream`) |
-| `INK_LIGHT` | `#2C2A29` | Text ink on light widgets (= light `cream`) |
+| `INK_DARK` | `#ECFBE1` | Text ink on dark widgets (= dark `cream`) |
+| `INK_LIGHT` | `#2A2C29` | Text ink on light widgets (= light `cream`) |
 | `ON_ACCENT` | `#1C2D28` | Play/add icon on accent boxes |
-| `LOCK_DARK` | `#9A8E86` | Locked dim text, dark theme |
-| `LOCK_LIGHT` | `#787170` | Locked dim text, light theme |
-| `QUIET_DARK` | `#29FBECE1` (16 %) | Streak quiet cells, dark |
-| `QUIET_LIGHT` | `#662C2A29` (40 %) | Streak quiet cells, light |
+| `LOCK_DARK` | `#8E9A86` | Locked dim text, dark theme |
+| `LOCK_LIGHT` | `#717870` | Locked dim text, light theme |
+| `QUIET_DARK` | `#29ECFBE1` (16 %) | Streak quiet cells, dark |
+| `QUIET_LIGHT` | `#662A2C29` (40 %) | Streak quiet cells, light |
 | `ACCENT_DARK` | `#27F24C` | Streak accent / repaired core, dark |
 | `ACCENT_LIGHT` | `#1DBF3A` | Same deep green, light |
 | `WidgetArt` | `#FFFFFFFF` / `#FF000000` | Bitmap masks: white = ink layer, black = clear in gradients |
@@ -244,7 +251,7 @@ Most secondary tones are **not** separate colours; they are palette tokens with 
 | Nav pill | `selectedPill.copy(alpha = pill)` | animated 0→1 |
 | Session starting overlay | `background.copy(alpha = 0.97f)` | 97 % |
 | Info divider | `outline.copy(alpha = 0.55f)` | 55 % |
-| Empty +15 segments | fixed `#3A3530` | 100 % |
+| Empty +15 segments | fixed `#353A30` | 100 % |
 | Scrims | `Color.Black.copy(alpha = 0.5f/0.55f)` | 50 / 55 % |
 | Sled / glyph shadow | `#33000000` | 20 % |
 
@@ -310,6 +317,52 @@ brightened to user-picked `#27F24C`, with deeper cuts in the same hue (`#1DBF3A`
 | Widget `ACCENT_LIGHT` | `#3C732E` | `#1DBF3A` |
 | Widget box fill / preview tint | `#589E47` | `#27F24C` |
 
+### 9d. Neutral tint revision (2026-11-10)
+
+The warm neutrals still read orange on close look — measured on user screenshots:
+selected preset card `#D7CAC0` (R−B +23), timer canvas `#332826` (R−B +13),
+gap background `#272320` (exact match). BlockIt's faint-tint strategy was kept, but
+the tint hue was rotated from brown/orange to green: green is now the max channel,
+same lightness and same tint strength, so the tint stays barely noticeable. The
+block/celebration screens' pixel-locked constants were rotated too, for consistency.
+
+| Token / constant | Old hex (warm) | New hex (green-tinted) |
+|---|---|---|
+| `background` (dark) | `#201D1A` | `#1D201A` |
+| `surfaceBright` (dark) | `#332A27` | `#2A3327` |
+| `surfaceVariant` (dark) | `#272320` | `#232720` |
+| `sheet` (dark) | `#2E2A26` | `#2A2E26` |
+| `cream` (dark) | `#FBECE1` | `#ECFBE1` |
+| `creamVariant` (dark) | `#FAE4D3` | `#E4FAD3` |
+| `outline` (dark) | `#807A7A` | `#7A807A` |
+| `muted` (dark) | `#9C908A` | `#909C8A` |
+| `presetSelected` (dark) | `#B4A9A0` | `#A9B4A0` |
+| `presetSelectedText` (dark) | `#3B332E` | `#333B2E` |
+| `navBackground` (dark) | `#2E2724` | `#272E24` |
+| `cream` (light) | `#2C2A29` | `#2A2C29` |
+| `creamVariant` / `muted` (light) | `#787170` | `#717870` |
+| `peach` / `outline` / `presetSelected` (light) | `#615B5A` | `#5B615A` |
+| `onPeach` / `presetSelectedText` (light) | `#F4EFEE` | `#EFF4EE` |
+| `BlockCardColor` / `CelebCard` | `#1E1C1A` | `#1A1E1C` |
+| `BlockSegmentEmpty` | `#3A3530` | `#353A30` |
+| `BlockLabelColor` / `CelebLabel` | `#6E6862` | `#686E62` |
+| `CelebFuture` | `#2A2723` | `#272A23` |
+| `CelebMissed` | `#3A3733` | `#373A33` |
+| `BlockBarSurface` | `#2E2A26` | `#2A2E26` |
+| `BlockBarPhone` | `#332A27` | `#2A3327` |
+| `BlockHintColor` | `#FAE4D3` | `#E4FAD3` |
+| Block hint card surface | `#E8E3DF` | `#E3E8DF` |
+| Block hint icon tint | `#FBECE1` | `#ECFBE1` |
+| Sheet drag handle | `#7C756D` | `#757C6D` |
+| Widget `INK_DARK` | `#FBECE1` | `#ECFBE1` |
+| Widget `INK_LIGHT` | `#2C2A29` | `#2A2C29` |
+| Widget `LOCK_DARK` | `#9A8E86` | `#8E9A86` |
+| Widget `LOCK_LIGHT` | `#787170` | `#717870` |
+| Widget `QUIET_DARK` | `#29FBECE1` | `#29ECFBE1` |
+| Widget `QUIET_LIGHT` | `#662C2A29` | `#662A2C29` |
+| Overlay text | `#E9E4D8` | `#E4E9D8` |
+| Widget bg / faded box drawables | `#272320` / `#332A27` | `#232720` / `#2A3327` |
+
 ---
 
 ## 10. "Where do I change X?"
@@ -325,8 +378,8 @@ brightened to user-picked `#27F24C`, with deeper cuts in the same hue (`#1DBF3A`
 | Text / ink | `cream` (primary), `creamVariant` (secondary), `muted` (tertiary) |
 | Bottom navigation | `navBackground`, `peach`, `selectedPill`, `onSelectedPill` |
 | Borders / dividers | `outline` |
-| Block-screen pixel-locked greys | `BlockScreen.kt` constants (lines 108–115) |
-| Celebration pixel-locked greys | `CelebrationScreen.kt` constants (lines 84–88) |
+| Block-screen constants | `BlockScreen.kt` constants (lines 108–115) |
+| Celebration constants | `CelebrationScreen.kt` constants (lines 84–88) |
 | Widget colours | `PresetWidgetProvider.kt` 341–345, `StreakWidgetProvider.kt` 225–230 |
 | Launcher background | `res/values/colors.xml` |
 
@@ -336,13 +389,18 @@ brightened to user-picked `#27F24C`, with deeper cuts in the same hue (`#1DBF3A`
 
 The dark/light **neutral** values were decoded from blockit 2.2.7 resources and live sampling, not guessed:
 
-- Dark: background `#201D1A`, surfaceBright `#332A27`, surfaceVariant `#272320`,
-  on-surface `#FBECE1`, variant text `#FAE4D3`,
-  outline `#807A7A`, nav `#2E2724`.
+- Dark: background `#1D201A`, surfaceBright `#2A3327`, surfaceVariant `#232720`,
+  on-surface `#ECFBE1`, variant text `#E4FAD3`,
+  outline `#7A807A`, nav `#272E24`. (2026-11-10: green-tinted; BlockIt's warm
+  originals kept in §9d.)
 - Light: bg/surface/sheet `#E0E0E0`, bright/nav `#FFFFFF`, variant `#DBDBDB`,
-  text `#2C2A29`, muted `#787170`.
-- `+15` working card `#1E1C1A`, empty segment `#3A3530`, reserve box `#1F000000`,
-  sheet handle measured `#7C756D`.
+  text `#2A2C29`, muted `#717870`.
+- `+15` working card `#1A1E1C`, empty segment `#353A30`, reserve box `#1F000000`,
+  sheet handle measured `#757C6D`.
+
+The **neutrals are Kaizenly's own** (2026-11-10): BlockIt's faint-tint strategy kept,
+tint hue rotated to green — same lightness, same tint strength, green now the max
+channel (see §9d).
 
 The **accent family is Kaizenly's own** (2026-11-09): yellow-green sampled from a
 reference screenshot — pale `#CBE8C3`, accent `#27F24C` (user-picked, bright revision;

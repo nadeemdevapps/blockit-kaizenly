@@ -3,7 +3,7 @@
     <item android:drawable="@drawable/widget_bg" />
     <item
         android:drawable="@drawable/widget_streak_preview_ink"
-        android:tint="#FBECE1" />
+        android:tint="#ECFBE1" />
     <item
         android:drawable="@drawable/widget_streak_preview_accent"
         android:tint="#27F24C" />

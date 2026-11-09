@@ -22,7 +22,7 @@
                 android:importantForAccessibility="no"
                 android:scaleType="fitCenter"
                 android:src="@drawable/widget_preset_preview_timer"
-                android:tint="#FBECE1" />
+                android:tint="#ECFBE1" />
         </FrameLayout>
 
         <LinearLayout
@@ -50,7 +50,7 @@
                     android:paddingTop="6dp"
                     android:paddingBottom="6dp"
                     android:text="00:45"
-                    android:textColor="#1E1C1A"
+                    android:textColor="#1A1E1C"
                     android:textSize="16sp"
                     android:textStyle="bold" />
             </FrameLayout>
@@ -68,7 +68,7 @@
                     android:layout_gravity="center"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_add"
-                    android:tint="#9A8E86" />
+                    android:tint="#8E9A86" />
             </FrameLayout>
 
             <FrameLayout
@@ -83,7 +83,7 @@
                     android:layout_gravity="center"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_play"
-                    android:tint="#1E1C1A" />
+                    android:tint="#1A1E1C" />
             </FrameLayout>
         </LinearLayout>
     </LinearLayout>
