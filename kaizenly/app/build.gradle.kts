@@ -24,8 +24,11 @@ android {
         applicationId = "com.kaizenly.app"
         minSdk = 28
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        // CI passes -PkaizenlyVersionCode/-PkaizenlyVersionName for a
+        // monotonic versionCode (10000 + release counter); local builds
+        // keep the defaults below.
+        versionCode = providers.gradleProperty("kaizenlyVersionCode").orNull?.toIntOrNull() ?: 1
+        versionName = providers.gradleProperty("kaizenlyVersionName").orNull ?: "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
