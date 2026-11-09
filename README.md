@@ -39,6 +39,10 @@ artifact. It is used **only** as evidence for behaviour, never shipped.
 The full live evidence log lives in [`session-summary.md`](session-summary.md); the verified
 behaviour specification lives in [`kaizenly/SPEC.md`](kaizenly/SPEC.md).
 
+A complete, code-level inventory of everything the app does (cloned + Kaizenly-original) is in
+[`FEATURES.md`](FEATURES.md), and every colour with its role and owning file is in
+[`COLORS.md`](COLORS.md).
+
 **One feature is not from blockit.** The 30-minute session break and the time-scaled exit cost
 (§2, step 4) were designed by us from a real user problem. blockit 2.2.7 has no such flow — an
 exit always costs exactly one parachute and kills the session. The full design, rules and code
