@@ -66,8 +66,10 @@ import kotlin.math.max
 /**
  * Premium screen, mirroring `_activity_premium.xml` + `_premium_page_one.xml`:
  * falling squares, two tabs, three feature cards with demo tiles, the
- * slide-to-unlock footer and the restore link. The add-on tab holds the big
- * suitcase and the sound pack (both one-time, as in the shipped app).
+ * slide-to-unlock footer and the restore link. In the free version only the
+ * 12-hour sessions + silence are still Premium; the routines and bags cards
+ * on the Premium tab and both Add-on cards are included free, so they show
+ * no lock and no price.
  */
 @Composable
 fun PremiumScreen(
@@ -79,8 +81,6 @@ fun PremiumScreen(
     val c = LocalKaizenColors.current
     var tab by remember { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
     var premium by remember { mutableIntStateOf(if (prefs.premium) 1 else 0) }
-    var suitcase by remember { mutableIntStateOf(if (prefs.sixthSlotOwned) 1 else 0) }
-    var sounds by remember { mutableIntStateOf(if (prefs.soundsOwned) 1 else 0) }
 
     Box(Modifier.fillMaxSize().background(c.background)) {
         FallingSquares(Modifier.fillMaxSize().alpha(0.5f))
@@ -159,18 +159,6 @@ fun PremiumScreen(
                         )
                     } else {
                         AddonPage(
-                            suitcase = suitcase == 1,
-                            sounds = sounds == 1,
-                            onSuitcase = {
-                                prefs.sixthSlotOwned = true
-                                suitcase = 1
-                                onChanged()
-                            },
-                            onSounds = {
-                                prefs.soundsOwned = true
-                                sounds = 1
-                                onChanged()
-                            },
                             onOwnedClick = onClose,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -258,18 +246,19 @@ private fun PremiumPage(
         Spacer(Modifier.height(12.dp))
         FeatureCard(
             title = "Automatic routines",
-            desc = "Up to 3 routines, each on the days you pick: the block starts on its own, " +
-                "at the time you set. Needs at least one parachute on board.",
-            locked = !premium,
+            desc = "Free in this version: up to 3 routines, each on the days you pick — the block " +
+                "starts on its own, at the time you set. Needs at least one parachute on board.",
+            locked = false,
             modifier = Modifier.weight(1f)
         ) {
             RoutineDemo()
         }
         Spacer(Modifier.height(12.dp))
         FeatureCard(
-            title = "Two extra bags",
-            desc = "Three bags instead of one: allowed apps for work, for study, for the evening.",
-            locked = !premium,
+            title = "Three bags, six slots",
+            desc = "Free in this version: three bags with six app slots each — allowed apps for " +
+                "work, for study, for the evening.",
+            locked = false,
             modifier = Modifier.weight(1f)
         ) {
             BagsDemo()
@@ -324,10 +313,6 @@ private fun PremiumPage(
 
 @Composable
 private fun AddonPage(
-    suitcase: Boolean,
-    sounds: Boolean,
-    onSuitcase: () -> Unit,
-    onSounds: () -> Unit,
     onOwnedClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -338,14 +323,14 @@ private fun AddonPage(
             .verticalScroll(rememberScrollState())
     ) {
         AddonCard(
-            eyebrow = "ADD-ON",
+            eyebrow = "FREE",
             title = "The big suitcase",
-            desc = "Six apps instead of three, in every suitcase.",
-            owned = suitcase,
-            ownedText = "You have the big suitcase",
+            desc = "Free in this version: six apps in every suitcase.",
+            owned = true,
+            ownedText = "Included free",
             points = listOf(
-                "Yours forever, like Premium: paid once, it stays.",
-                "It takes nothing away from Premium: if you have it, you keep everything and get six apps too."
+                "Included free — no purchase, no add-on.",
+                "Every bag holds six apps, from the first day."
             ),
             art = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -364,17 +349,16 @@ private fun AddonPage(
                     }
                 }
             },
-            onUnlock = onSuitcase,
             onOwnedClick = onOwnedClick
         )
         Spacer(Modifier.height(12.dp))
         AddonCard(
-            eyebrow = "ADD-ON",
+            eyebrow = "FREE",
             title = "The sounds",
-            desc = "Waves, white noise and a distant city, generated live, that thin out on their own as the session ends.",
-            owned = sounds,
-            ownedText = "You have the sounds",
-            points = listOf("Rain is free for everyone, even without the pack."),
+            desc = "All four soundscapes, generated live — rain, waves, white noise and a distant city — that thin out on their own as the session ends.",
+            owned = true,
+            ownedText = "Included free",
+            points = listOf("Every sound is free in this version, rain included."),
             art = {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -392,7 +376,6 @@ private fun AddonPage(
                     }
                 }
             },
-            onUnlock = onSounds,
             onOwnedClick = onOwnedClick
         )
         Spacer(Modifier.height(8.dp))
@@ -408,7 +391,6 @@ private fun AddonCard(
     ownedText: String,
     points: List<String>,
     art: @Composable () -> Unit,
-    onUnlock: () -> Unit,
     onOwnedClick: () -> Unit = {},
 ) {
     val c = LocalKaizenColors.current
@@ -487,22 +469,7 @@ private fun AddonCard(
                     )
                 }
             }
-        } else {
-            SlideToAction(
-                label = "SLIDE TO UNLOCK",
-                onComplete = onUnlock,
-                icon = { LockGlyph(Modifier.size(22.dp), it) }
-            )
         }
-        Text(
-            "Rs 1,450.00 · one-time",
-            color = c.creamVariant,
-            fontSize = 13.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 10.dp)
-        )
     }
 }
 
@@ -600,7 +567,7 @@ private fun BagsDemo() {
     val c = LocalKaizenColors.current
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            "+2",
+            "3",
             color = c.accent,
             fontSize = 40.sp,
             fontWeight = FontWeight.Bold,

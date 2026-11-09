@@ -209,9 +209,7 @@ Top-anchored sheet, no scrim, bottom 24 dp corners, drag handle. "PASSENGER" eye
 > Current gaps (marked TODO in code): Delete account shows a toast placeholder, Privacy Policy / Terms of Service open a toast instead of a browser. Google sign-in and "Leave a review" were removed in the free version (2026-11-10).
 
 ### Premium (`PremiumScreen.kt`)
-Two animated tabs: **Premium** and **Add-on**. Premium feature cards: sessions beyond 3 hours (up to 12 h), automatic routines (3, needs a parachute), two extra bags. "SLIDE TO UNLOCK" at **Rs 1,450 one-time** (simulated), "RESTORE PURCHASES", and an owned state ("You're already Premium"). Add-on page: **The big suitcase** (6 apps per bag) and **The sounds** pack. Owned items show a "You have …" state. Billing/Firebase are deliberately not wired in v1.
-
-> The Premium page itself was left untouched in the free version (2026-11-10): its copy still lists routines, extra bags and the sounds pack as paid features, but those gates were removed — bags, slots, routines and all four sounds are free. The page copy is stale until the Premium page is revised.
+Two animated tabs: **Premium** and **Add-on**. Premium feature cards: sessions beyond 3 hours (up to 12 h, with silence/DND) — still Premium — plus routines and bags, both marked "Free in this version". "SLIDE TO UNLOCK" at **Rs 1,450 one-time** (simulated), "RESTORE PURCHASES", and an owned state ("You're already Premium"). Add-on page: **The big suitcase** (6 apps per bag) and **The sounds** (all four soundscapes), both shown as "Included free" with no price and no unlock slider. Billing/Firebase are deliberately not wired in v1.
 
 ### Info / Credits (`InfoScreen.kt`)
 "CREDITS" header. Identity row: 96 dp pixel "K" monogram, 25 sp "Kaizenly", 13 sp tagline "Better every day." Four 120 dp link cards in blockit's grid: **Instagram · X · GitHub · Website** (Instagram `arain.offi`, GitHub `nadeemdevapps`; X and Website URLs are placeholders pending user input). Nine 6 dp divider squares, then "kaizenly <version>" pinned at the bottom.
@@ -367,9 +365,6 @@ These are honest open items, not hidden behaviour:
 6. Billing / Play Integrity / Firebase are intentionally absent; purchases and premium are
    local flags (documented in `kaizenly/SPEC.md` §10–§11).
 7. App-usage table is stored and backed up but no UI reads it yet.
-8. Premium page copy is stale: it still lists routines, extra bags and the sounds pack as
-   paid features, but those gates were removed in the free version (2026-11-10); the page
-   itself was deliberately left untouched.
 
 ---
 
