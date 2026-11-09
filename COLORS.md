@@ -7,6 +7,10 @@ owns it. **No colour values were changed while writing this file.**
 > (sampled from a reference screenshot: pale green `#CBE8C3`, action green `#589E47`,
 > deep `#3C732E`, dark green `#1C2D28`). Neutrals (backgrounds, surfaces, text) are
 > unchanged from blockit. The removed orange values are kept in §9 for history.
+>
+> 2026-11-09 (bright revision): the first green (`#589E47`) read too dull next to
+> orange's punch, so the accent was brightened to user-picked `#27F24C`, with deeper
+> cuts `#1DBF3A` / `#17992F` in the same hue. History in §9c.
 
 ---
 
@@ -39,8 +43,8 @@ Only the screen-local constants in §5 are outside that file.
 | `surfaceBright` | `#332A27` | Raised "glass" surface, warm brown | Timer glass, bag suitcase, routine glass, Stats glass, header streak badge / parachute pill, Tower pill + help button, sheet art cards, break rows |
 | `surfaceVariant` | `#272320` | Recessed/secondary surface | Preset cards, bag body + buy tiles, routine week card + sled, Stats mode cards + wheel card, Settings cards, Info cards, Tower empty blocks |
 | `sheet` | `#2E2A26` | Sheet / dialog surface (slightly lighter) | All AlertDialogs, `KaizenBottomSheet`, App Picker, Profile sheet, widget editor |
-| `accent` | `#589E47` | **Primary yellow-green** | Selected bag/dot, day toggles, slider arm + active track, +15 card tint, break pill, Tower reference/today/reserve fill, chart selection, purchase price, stat values |
-| `accentDeep` | `#3C732E` | **Deep yellow-green** | SOS wordmark, live sound bars (with 200/255 alpha), deeper green in gradients |
+| `accent` | `#27F24C` | **Primary vivid green** | Selected bag/dot, day toggles, slider arm + active track, +15 card tint, break pill, Tower reference/today/reserve fill, chart selection, purchase price, stat values |
+| `accentDeep` | `#1DBF3A` | **Deep vivid green** | SOS wordmark, live sound bars (with 200/255 alpha), deeper green in gradients |
 | `cream` | `#FBECE1` | **Primary text / warm white** | Body text, icons, nav/unselected glyphs, Tower day blocks, chute token fill, selected Stats tab fill, "Activate" button fill, avatar circle |
 | `creamVariant` | `#FAE4D3` | Secondary text, warm beige | Subtitles, inactive bag labels, routine labels, sheet body text, Tower labels, reserve icon, bag hint text |
 | `peach` | `#CBE8C3` | Tertiary / unselected nav tint | Bottom-nav unselected icon colour (and Material `secondary`) |
@@ -79,8 +83,8 @@ Material 3 mapping (dark): `primary=accent`, `onPrimary=cream`, `primaryContaine
 | `surfaceBright` | `#FFFFFF` | Raised glass / cards |
 | `surfaceVariant` | `#DBDBDB` | Recessed cards, preset cards, tiles |
 | `sheet` | `#E0E0E0` | Sheets / dialogs |
-| `accent` | `#3C732E` | Primary yellow-green (same deep green as dark `accentDeep`) |
-| `accentDeep` | `#2D5922` | Deeper yellow-green (SOS, live bars) |
+| `accent` | `#1DBF3A` | Primary vivid green (same deep green as dark `accentDeep`) |
+| `accentDeep` | `#17992F` | Deeper vivid green (SOS, live bars) |
 | `cream` | `#2C2A29` | Primary text / ink (note: "cream" is the ink in light mode) |
 | `creamVariant` | `#787170` | Secondary text |
 | `peach` | `#615B5A` | Unselected nav tint |
@@ -104,9 +108,9 @@ Light Material mapping differs slightly: `onPrimary=creamVariant`,
 
 | Shade | Hex | Name / role | Where |
 |---|---|---|---|
-| Yellow-green accent | `#589E47` | `accent` (dark mode) | Everything accent-coloured in dark mode |
-| Deep yellow-green | `#3C732E` | `accentDeep` (dark) / `accent` (light) | SOS, live bars, light-mode accent |
-| Darker deep green | `#2D5922` | `accentDeep` (light mode) | Light-mode SOS + live bars |
+| Vivid green | `#27F24C` | `accent` (dark mode) | Everything accent-coloured in dark mode |
+| Deep vivid green | `#1DBF3A` | `accentDeep` (dark) / `accent` (light) | SOS, live bars, light-mode accent |
+| Darker vivid green | `#17992F` | `accentDeep` (light mode) | Light-mode SOS + live bars |
 | Pale green | `#CBE8C3` | `peach`, `selectedPill` (dark) | Unselected / selected nav tints |
 | Dark green | `#1C2D28` | `OnAccent` | Ink on accent fills |
 | Mint tile | `#C4F1CD` | Reference tile shade | Sampled from the reference screenshot (not used as a token) |
@@ -160,7 +164,7 @@ These live beside the screen that uses them. They are deliberate blockit-sampled
 |---|---|---|
 | `CelebCard` | `#1E1C1A` | DONE/SOS glass, stat cards |
 | `CelebLabel` | `#6E6862` | Stat labels, non-today weekday labels |
-| `CelebAccent` | `#3C732E` | Streak flash target (matches deep green) |
+| `CelebAccent` | `#1DBF3A` | Streak flash target (matches deep green) |
 | `CelebFuture` | `#2A2723` | Future day tiles |
 | `CelebMissed` | `#3A3733` | Missed day tiles (start of flash) |
 | `Color.White` | `#FFFFFF` | DONE tiles, week labels, done pill, stat values |
@@ -200,12 +204,12 @@ Widgets cannot use Compose, so they duplicate the palette as ARGB ints.
 | `LOCK_LIGHT` | `#787170` | Locked dim text, light theme |
 | `QUIET_DARK` | `#29FBECE1` (16 %) | Streak quiet cells, dark |
 | `QUIET_LIGHT` | `#662C2A29` (40 %) | Streak quiet cells, light |
-| `ACCENT_DARK` | `#589E47` | Streak accent / repaired core, dark |
-| `ACCENT_LIGHT` | `#3C732E` | Same deep green, light |
+| `ACCENT_DARK` | `#27F24C` | Streak accent / repaired core, dark |
+| `ACCENT_LIGHT` | `#1DBF3A` | Same deep green, light |
 | `WidgetArt` | `#FFFFFFFF` / `#FF000000` | Bitmap masks: white = ink layer, black = clear in gradients |
 
 Widget accent fills also live in drawables: `res/drawable/widget_box_filled.xml`
-(solid `#589E47`); the two `widget_streak_preview` files use the same value for
+(solid `#27F24C`); the two `widget_streak_preview` files use the same value for
 their preview tint.
 
 Widget theme choice: `themeMode` 1 → light, 2 → dark, 0 → `Configuration.UI_MODE_NIGHT_YES`
@@ -289,6 +293,23 @@ this file). Neutrals were untouched; only the accent family changed.
 | Widget box fill / preview tint | `#F47442` | `#589E47` |
 | Custom card `i` badge | `#33471602` | `#331C2D28` |
 
+### 9c. Bright green revision (2026-11-09)
+
+The first green revision read too dull next to orange's punch, so the accent was
+brightened to user-picked `#27F24C`, with deeper cuts in the same hue (`#1DBF3A`,
+`#17992F` — derived, not sampled). Pale `#CBE8C3` and dark ink `#1C2D28` unchanged.
+
+| Token | Old hex | New hex |
+|---|---|---|
+| `accent` (dark) | `#589E47` | `#27F24C` |
+| `accentDeep` (dark) | `#3C732E` | `#1DBF3A` |
+| `accent` (light) | `#3C732E` | `#1DBF3A` |
+| `accentDeep` (light) | `#2D5922` | `#17992F` |
+| `CelebAccent` | `#3C732E` | `#1DBF3A` |
+| Widget `ACCENT_DARK` | `#589E47` | `#27F24C` |
+| Widget `ACCENT_LIGHT` | `#3C732E` | `#1DBF3A` |
+| Widget box fill / preview tint | `#589E47` | `#27F24C` |
+
 ---
 
 ## 10. "Where do I change X?"
@@ -324,9 +345,10 @@ The dark/light **neutral** values were decoded from blockit 2.2.7 resources and 
   sheet handle measured `#7C756D`.
 
 The **accent family is Kaizenly's own** (2026-11-09): yellow-green sampled from a
-reference screenshot — pale `#CBE8C3`, accent `#589E47`, deep `#3C732E` / `#2D5922`,
+reference screenshot — pale `#CBE8C3`, accent `#27F24C` (user-picked, bright revision;
+first green `#589E47` was too dull), deep `#1DBF3A` / `#17992F`,
 dark ink `#1C2D28` — replacing blockit's orange (`#F47442` / `#F55314` / `#E2460B` /
-`#FFB38F`, kept in §9b). The deep dark accent `#2D5922` is the same hue darkened,
-not a sampled value.
+`#FFB38F`, kept in §9b). The deeper cuts `#1DBF3A` / `#17992F` are the same hue
+darkened, not sampled values.
 
 See `kaizenly/SPEC.md` and `README.md` §3 for the original evidence trail.

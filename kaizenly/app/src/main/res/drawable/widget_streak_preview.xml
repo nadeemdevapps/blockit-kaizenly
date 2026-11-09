@@ -6,5 +6,5 @@
         android:tint="#FBECE1" />
     <item
         android:drawable="@drawable/widget_streak_preview_accent"
-        android:tint="#589E47" />
+        android:tint="#27F24C" />
 </layer-list>

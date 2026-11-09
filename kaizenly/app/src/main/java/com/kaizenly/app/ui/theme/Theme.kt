@@ -27,8 +27,10 @@ import com.kaizenly.app.R
  * Neutrals copied from the live app's night/light resources (values/colors.xml
  * and values-night/colors.xml). The accent family is Kaizenly's own yellow-green
  * (2026-11-09): sampled from a reference screenshot — pale green #CBE8C3,
- * action green #589E47 / deep #3C732E, dark green #1C2D28 — replacing blockit's
- * orange so the app no longer looks like the target app.
+ * action green #27F24C (user-picked, 2026-11-09) / deep #1DBF3A, dark green
+ * #1C2D28 — replacing blockit's orange so the app no longer looks like the
+ * target app. The first green revision (#589E47 / #3C732E) was too dull next
+ * to orange's punch; #27F24C restores the bright, attention-grabbing peak.
  */
 @Immutable
 data class KaizenColors(
@@ -69,8 +71,8 @@ private val Dark = KaizenColors(
     surfaceBright = Color(0xFF332A27),
     surfaceVariant = Color(0xFF272320),
     sheet = Color(0xFF2E2A26),
-    accent = Color(0xFF589E47),
-    accentDeep = Color(0xFF3C732E),
+    accent = Color(0xFF27F24C),
+    accentDeep = Color(0xFF1DBF3A),
     cream = Color(0xFFFBECE1),
     creamVariant = Color(0xFFFAE4D3),
     peach = Color(0xFFCBE8C3),
@@ -91,8 +93,8 @@ private val Light = KaizenColors(
     surfaceBright = Color(0xFFFFFFFF),
     surfaceVariant = Color(0xFFDBDBDB),
     sheet = Color(0xFFE0E0E0),
-    accent = Color(0xFF3C732E),
-    accentDeep = Color(0xFF2D5922),
+    accent = Color(0xFF1DBF3A),
+    accentDeep = Color(0xFF17992F),
     cream = Color(0xFF2C2A29),
     creamVariant = Color(0xFF787170),
     peach = Color(0xFF615B5A),
