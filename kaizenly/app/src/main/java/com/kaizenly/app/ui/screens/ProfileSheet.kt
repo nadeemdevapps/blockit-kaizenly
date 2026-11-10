@@ -30,12 +30,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.ExitToApp
-import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Timeline
-import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,13 +58,15 @@ import com.kaizenly.app.ui.theme.LocalKaizenColors
 import com.kaizenly.app.ui.theme.LocalKaizenHaptics
 import kotlinx.coroutines.launch
 
-// PARKED 2026-11-10 — the Home profile icon was removed (user decision), so
-// this sheet (Settings and theme · Share App · tour · Premium · Add-on) is
-// dead code, not imported anywhere right now. Restore it (with the HomeShell
-// profile button + the Sheet.PROFILE branch in MainActivity) when the profile
-// returns. NOTE: SettingsScreen is only reachable through this sheet, so it
-// is unreachable too until the profile returns (or another Settings entry
-// is added).
+// Restored 2026-11-10 (user correction): the Home profile icon stays —
+// only unused rows inside this sheet were meant to go, not the icon.
+// Removed rows, 2026-11-10: "Settings and theme" + "Share App" (not
+// possible right now) and the Premium + Add-on rows (PremiumScreen is
+// parked with the Premium removal). They are commented out in the Rows
+// section below — uncomment to restore (re-add the icon import, and the
+// onOpenPremium param for the Premium/Add-on rows). NOTE: SettingsScreen
+// is only reachable through the removed "Settings and theme" row, so it
+// is unreachable until that row returns (or another Settings entry is added).
 /**
  * Top-anchored profile sheet, mirroring `_sheet_profile.xml`:
  * - gravity = TOP, MATCH_PARENT × WRAP_CONTENT
@@ -78,8 +76,7 @@ import kotlinx.coroutines.launch
  * - Bottom handle: 28 dp frame with 36 × 5 dp bar, α 0.5
  * - Content scrolls
  * - PASSENGER eyebrow, avatar + masked account (single `•  •  •  •  •  •` string)
- * - Rows: Settings and theme · Share App · Take the tour again ·
- *   How to get parachutes · Premium (hidden when premium) · Add-on
+ * - Rows: Take the tour again · How to get parachutes
  * - Account block: signed in → Exit / Delete account (no sign-in button:
  *   the app has no account)
  * - Legal line
@@ -90,7 +87,6 @@ fun ProfileSheet(
     prefs: Prefs,
     onDismiss: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenPremium: (Int) -> Unit,
     onOpenTour: () -> Unit,
 ) {
     val c = LocalKaizenColors.current
@@ -99,8 +95,9 @@ fun ProfileSheet(
     var parachuteHelp by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
     val isSignedIn = remember { prefs.displayName.trim().isNotEmpty() }
-    val premium = remember { prefs.premium }
 
+    // "Share App" row removed 2026-11-10 (not possible right now) — this
+    // stays so the row can come back with one uncomment in the Rows section.
     fun share() {
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
@@ -194,20 +191,23 @@ fun ProfileSheet(
             }
             Spacer(Modifier.height(24.dp))
 
-            // Rows - Premium row hidden when premium
-            ProfileRow("Settings and theme", Icons.Rounded.Settings, onOpenSettings)
-            Spacer(Modifier.height(6.dp))
-            ProfileRow("Share App", Icons.Rounded.Share, ::share)
-            Spacer(Modifier.height(6.dp))
+            // Rows — removed 2026-11-10 (user decision): "Settings and theme"
+            // + "Share App" (not possible right now) and the Premium +
+            // Add-on rows (PremiumScreen is parked with the Premium removal).
+            // To restore a row, uncomment it below + re-add its icon import
+            // (and the onOpenPremium param for the Premium/Add-on rows).
+            // ProfileRow("Settings and theme", Icons.Rounded.Settings, onOpenSettings)
+            // Spacer(Modifier.height(6.dp))
+            // ProfileRow("Share App", Icons.Rounded.Share, ::share)
+            // Spacer(Modifier.height(6.dp))
             ProfileRow("Take the tour again", Icons.Rounded.Timeline, onOpenTour)
             Spacer(Modifier.height(6.dp))
             ProfileChuteRow("How to get parachutes") { parachuteHelp = true }
-            Spacer(Modifier.height(6.dp))
-            if (!premium) {
-                ProfileRow("Premium", Icons.Rounded.WorkspacePremium) { onOpenPremium(0) }
-                Spacer(Modifier.height(6.dp))
-            }
-            ProfileRow("Add-on", Icons.Rounded.GridView) { onOpenPremium(1) }
+            // if (!premium) {
+            //     ProfileRow("Premium", Icons.Rounded.WorkspacePremium) { onOpenPremium(0) }
+            //     Spacer(Modifier.height(6.dp))
+            // }
+            // ProfileRow("Add-on", Icons.Rounded.GridView) { onOpenPremium(1) }
 
             Spacer(Modifier.height(24.dp))
 
