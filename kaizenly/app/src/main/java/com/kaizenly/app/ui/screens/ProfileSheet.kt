@@ -62,6 +62,13 @@ import com.kaizenly.app.ui.theme.LocalKaizenColors
 import com.kaizenly.app.ui.theme.LocalKaizenHaptics
 import kotlinx.coroutines.launch
 
+// PARKED 2026-11-10 — the Home profile icon was removed (user decision), so
+// this sheet (Settings and theme · Share App · tour · Premium · Add-on) is
+// dead code, not imported anywhere right now. Restore it (with the HomeShell
+// profile button + the Sheet.PROFILE branch in MainActivity) when the profile
+// returns. NOTE: SettingsScreen is only reachable through this sheet, so it
+// is unreachable too until the profile returns (or another Settings entry
+// is added).
 /**
  * Top-anchored profile sheet, mirroring `_sheet_profile.xml`:
  * - gravity = TOP, MATCH_PARENT × WRAP_CONTENT

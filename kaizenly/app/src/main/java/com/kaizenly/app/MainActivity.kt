@@ -44,8 +44,6 @@ import com.kaizenly.app.ui.screens.BlockSessionScreen
 import com.kaizenly.app.ui.screens.CelebrationScreen
 import com.kaizenly.app.ui.screens.InfoScreen
 import com.kaizenly.app.ui.screens.OnboardingScreen
-import com.kaizenly.app.ui.screens.PremiumScreen
-import com.kaizenly.app.ui.screens.ProfileSheet
 import com.kaizenly.app.ui.screens.SettingsScreen
 import com.kaizenly.app.ui.theme.KaizenlyTheme
 import com.kaizenly.app.ui.theme.LocalKaizenColors
@@ -129,7 +127,14 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Sheet { NONE, SETTINGS, PROFILE, PREMIUM, INFO }
+// PROFILE + PREMIUM parked 2026-11-10 (user decision): Premium was removed
+// (everything free now) and the Home profile icon was removed, so
+// ProfileSheet + PremiumScreen are dead code, not imported anywhere —
+// restore the enum entries + the branches below when a Premium variant
+// launches / the profile returns. NOTE: SettingsScreen is only reachable
+// through the parked ProfileSheet, so it is unreachable too until the
+// profile returns (or another Settings entry is added).
+private enum class Sheet { NONE, SETTINGS, INFO }
 
 /**
  * Task B: Reserve repair on home resume (Blockit parity).
@@ -213,7 +218,6 @@ private fun KaizenlyRoot(
     var revision by remember { mutableIntStateOf(0) }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     var sheet by remember { mutableStateOf(Sheet.NONE) }
-    var premiumTab by remember { mutableIntStateOf(0) }
     var showTour by remember { mutableStateOf(false) }
     var permissionHelp by remember { mutableStateOf(false) }
     // Which permission is currently being requested (mirrors s2.w index).
@@ -324,11 +328,6 @@ private fun KaizenlyRoot(
                             prefs = prefs,
                             revision = revision,
                             onRevision = { revision++ },
-                            onOpenProfile = { sheet = Sheet.PROFILE },
-                            onOpenPremium = {
-                                premiumTab = 0
-                                sheet = Sheet.PREMIUM
-                            },
                             onNeedPermission = {
                                 permissionType = nextPermission(context) ?: PermissionType.ACCESSIBILITY
                                 permissionHelp = true
@@ -350,37 +349,12 @@ private fun KaizenlyRoot(
                             Sheet.SETTINGS -> SettingsScreen(
                                 prefs = prefs,
                                 onClose = { sheet = Sheet.NONE },
-                                onOpenPremium = {
-                                    premiumTab = 0
-                                    sheet = Sheet.PREMIUM
-                                },
                                 onRevision = { revision++ },
                                 onInfo = { sheet = Sheet.INFO }
                             )
 
                             Sheet.INFO -> InfoScreen(
                                 onClose = { sheet = Sheet.NONE }
-                            )
-
-                            Sheet.PROFILE -> ProfileSheet(
-                                prefs = prefs,
-                                onDismiss = { sheet = Sheet.NONE },
-                                onOpenSettings = { sheet = Sheet.SETTINGS },
-                                onOpenPremium = { tab ->
-                                    premiumTab = tab
-                                    sheet = Sheet.PREMIUM
-                                },
-                                onOpenTour = {
-                                    sheet = Sheet.NONE
-                                    showTour = true
-                                }
-                            )
-
-                            Sheet.PREMIUM -> PremiumScreen(
-                                prefs = prefs,
-                                initialTab = premiumTab,
-                                onClose = { sheet = Sheet.NONE },
-                                onChanged = { revision++ }
                             )
 
                             Sheet.NONE -> Unit

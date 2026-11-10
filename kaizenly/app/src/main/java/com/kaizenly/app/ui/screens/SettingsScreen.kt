@@ -86,7 +86,6 @@ import java.util.Locale
 fun SettingsScreen(
     prefs: Prefs,
     onClose: () -> Unit,
-    onOpenPremium: () -> Unit,
     onRevision: () -> Unit,
     onInfo: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -95,9 +94,6 @@ fun SettingsScreen(
     val haptics = rememberKaizenHaptics()
     val hapticsEnabled = LocalKaizenHaptics.current
     val context = LocalContext.current
-
-    // Re-read on every composition: the host bumps `revision` after an in-place unlock.
-    val premium = prefs.premium
 
     // Silence needs DND policy access. A stored `true` without access is reset, exactly
     // like SettingsActivity.java:284-288; enabling without access shows the rationale sheet.
@@ -311,16 +307,14 @@ fun SettingsScreen(
                 title = "Silence during sessions",
                 desc = "Do Not disturb turns on when the block starts and off when it ends. " +
                     "Calls follow your own Do Not Disturb rules.",
-                checked = premium && prefs.dndDuringSession,
-                locked = !premium,
+                checked = prefs.dndDuringSession,
+                locked = false,
                 titleSize = titleSize,
                 descSize = descSize,
                 descLine = descLine,
                 margin = rowMargin,
                 onCheckedChange = { next ->
-                    if (!premium) {
-                        onOpenPremium()
-                    } else if (next && !hasDndAccess(context)) {
+                    if (next && !hasDndAccess(context)) {
                         showDndSheet = true
                     } else {
                         prefs.dndDuringSession = next
@@ -403,23 +397,10 @@ fun SettingsScreen(
             Spacer(Modifier.height(spacer))
 
             // ---------------------------------------------------------- footer
+            // Premium card removed 2026-11-10 (Premium removed): only the
+            // Info card remains.
             Box(Modifier.fillMaxWidth()) {
                 Row(Modifier.height(170.dp)) {
-                    SettingsFooterCard(
-                        title = if (premium) "You are a Premium User" else "Go Premium",
-                        desc = if (premium) {
-                            "Tap to review your benefits"
-                        } else {
-                            "Long sessions, silence, routines and three suitcases"
-                        },
-                        hideDesc = tight,
-                        titleSize = titleSize,
-                        descSize = descSize,
-                        descLine = descLine,
-                        modifier = Modifier.weight(1f),
-                        onClick = onOpenPremium
-                    )
-                    Spacer(Modifier.width(6.dp))
                     SettingsFooterCard(
                         title = "Info",
                         desc = "Developer and credits",

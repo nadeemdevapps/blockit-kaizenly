@@ -129,7 +129,8 @@ object LockManager {
     fun start(minutes: Int, bag: Int = Prefs.get(appContext).activeBag): Boolean {
         if (_state.value.active) return false
         val prefs = Prefs.get(appContext)
-        val max = if (prefs.premium) Prefs.PREMIUM_MAX_MINUTES else Prefs.FREE_MAX_MINUTES
+        // Premium removed 2026-11-10: the 12-hour cap is free for everyone now.
+        val max = Prefs.PREMIUM_MAX_MINUTES
         val safe = minutes.coerceIn(1, max)
 
         AllowedPackages.refresh(appContext)

@@ -107,7 +107,8 @@ private fun WidgetWheelPanel(widgetId: Int, editIndex: Int, onClose: () -> Unit)
 
     val presets = remember { WidgetPrefs.presets(context, widgetId).toMutableList() }
     val editing = editIndex in presets.indices
-    val maxMinutes = if (prefs.premium) WidgetPrefs.MAX_MINUTES else 180
+    // Premium removed 2026-11-10: the 12-hour cap is free for everyone now.
+    val maxMinutes = WidgetPrefs.MAX_MINUTES
     var minutes by remember {
         mutableIntStateOf(
             when {

@@ -63,6 +63,10 @@ import com.kaizenly.app.ui.theme.OnAccent
 import kotlinx.coroutines.launch
 import kotlin.math.max
 
+// DISABLED 2026-11-10 — Premium removed (user decision): everything is free,
+// so this screen (Premium + Add-on tabs) is parked, not deleted. Restore it
+// (and the Sheet.PREMIUM branch in MainActivity) when a Premium variant
+// launches. It is intentionally not imported anywhere right now.
 /**
  * Premium screen, mirroring `_activity_premium.xml` + `_premium_page_one.xml`:
  * falling squares, two tabs, three feature cards with demo tiles, the

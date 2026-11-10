@@ -76,7 +76,6 @@ import kotlinx.coroutines.delay
 import com.kaizenly.app.ui.components.GridGlyph
 import com.kaizenly.app.ui.components.KaizenHaptics
 import com.kaizenly.app.ui.components.PixelWordmark
-import com.kaizenly.app.ui.components.ProfileGlyph
 import com.kaizenly.app.ui.components.StatsGlyph
 import com.kaizenly.app.ui.components.TimerGlyph
 import com.kaizenly.app.ui.components.rememberKaizenHaptics
@@ -99,8 +98,6 @@ fun HomeShell(
     prefs: Prefs,
     revision: Int,
     onRevision: () -> Unit,
-    onOpenProfile: () -> Unit,
-    onOpenPremium: () -> Unit,
     onNeedPermission: () -> Unit,
     onStartSession: (Int) -> Unit,
     onRoutineChanged: () -> Unit,
@@ -242,10 +239,6 @@ fun HomeShell(
             onSupply = {
                 if (hapticsEnabled) haptics.tap()
                 scope.launch { pager.animateScrollToPage(1) }
-            },
-            onProfile = {
-                if (hapticsEnabled) haptics.tap()
-                onOpenProfile()
             }
         )
 
@@ -269,16 +262,15 @@ fun HomeShell(
                     },
                     customEditor = customEditor,
                     onOpenCustom = {
-                        if (prefs.premium) {
-                            // `s.java` case 12: wheel jumps to max(180, 720) and the
-                            // wheel range becomes 180..720; there is no separate screen.
-                            minutes = 720
-                            customEditor = true
-                        } else {
-                            onOpenPremium()
-                        }
+                        // Premium removed 2026-11-10: the custom card is free
+                        // for everyone now — `s.java` case 12: wheel jumps to
+                        // max(180, 720) and the wheel range becomes 180..720;
+                        // there is no separate screen.
+                        minutes = 720
+                        customEditor = true
                     },
-                    premium = prefs.premium,
+                    // Premium removed 2026-11-10: custom card is free for everyone.
+                    premium = true,
                     accessibilityReady = com.kaizenly.app.core.Permissions.isAccessibilityEnabled(
                         context,
                         com.kaizenly.app.engine.BlockAccessibilityService::class.java
@@ -418,7 +410,6 @@ private fun TopBar(
     onStreakBounds: (Rect) -> Unit,
     onStreak: () -> Unit,
     onSupply: () -> Unit,
-    onProfile: () -> Unit,
 ) {
     val c = LocalKaizenColors.current
     val shouldPulse = parachutes > 0
@@ -541,11 +532,15 @@ private fun TopBar(
                 .background(pillBg),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // Profile icon removed 2026-11-10 (user decision): the profile
+            // sheet (Settings & theme, Share App) is parked, so the pill is
+            // the parachute count only. Restore the icon + onProfile when
+            // the profile returns.
             Row(
                 Modifier
                     .height(40.dp)
                     .clickable { onSupply() }
-                    .padding(start = 12.dp),
+                    .padding(start = 12.dp, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ChuteToken(
@@ -559,26 +554,6 @@ private fun TopBar(
                     color = c.cream,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold
-                )
-            }
-            Spacer(Modifier.width(6.dp))
-            Box(
-                Modifier
-                    .width(1.dp)
-                    .height(18.dp)
-                    .background(c.cream.copy(alpha = 0.35f))
-            )
-            Spacer(Modifier.width(3.dp))
-            Box(
-                Modifier
-                    .size(40.dp)
-                    .clickable { onProfile() },
-                contentAlignment = Alignment.Center
-            ) {
-                ProfileGlyph(
-                    modifier = Modifier.size(34.dp),
-                    background = c.cream,
-                    color = c.background
                 )
             }
         }

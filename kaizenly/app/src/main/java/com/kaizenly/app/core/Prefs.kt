@@ -157,6 +157,10 @@ class Prefs private constructor(context: Context) {
         set(value) = sp.edit().putInt(K_SESSION_ROUTINE, value).apply()
 
     // ---------------------------------------------------------------- premium
+    // Retired 2026-11-10: Premium was removed (user decision) — DND and the
+    // custom card are free for everyone now, so nothing gates on this flag
+    // anymore. The stored value is kept only so old backups that carry it
+    // still import cleanly.
 
     var premium: Boolean
         get() = sp.getBoolean(K_PREMIUM, false)
