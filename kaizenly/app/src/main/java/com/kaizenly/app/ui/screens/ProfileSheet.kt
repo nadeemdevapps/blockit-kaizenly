@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.ExitToApp
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -60,13 +61,13 @@ import kotlinx.coroutines.launch
 
 // Restored 2026-11-10 (user correction): the Home profile icon stays —
 // only unused rows inside this sheet were meant to go, not the icon.
-// Removed rows, 2026-11-10: "Settings and theme" + "Share App" (not
-// possible right now) and the Premium + Add-on rows (PremiumScreen is
-// parked with the Premium removal). They are commented out in the Rows
-// section below — uncomment to restore (re-add the icon import, and the
-// onOpenPremium param for the Premium/Add-on rows). NOTE: SettingsScreen
-// is only reachable through the removed "Settings and theme" row, so it
-// is unreachable until that row returns (or another Settings entry is added).
+// Removed rows, 2026-11-10: "Share App" (not possible right now) and the
+// Premium + Add-on rows (PremiumScreen is parked with the Premium
+// removal). They are commented out in the Rows section below — uncomment
+// to restore (re-add the icon import, and the onOpenPremium param for
+// the Premium/Add-on rows). "Settings and theme" was wrongly removed in
+// the same pass and restored the same day — it is the main entry to
+// Settings (DND, theme, haptics, backup, Info), so it stays.
 /**
  * Top-anchored profile sheet, mirroring `_sheet_profile.xml`:
  * - gravity = TOP, MATCH_PARENT × WRAP_CONTENT
@@ -76,7 +77,7 @@ import kotlinx.coroutines.launch
  * - Bottom handle: 28 dp frame with 36 × 5 dp bar, α 0.5
  * - Content scrolls
  * - PASSENGER eyebrow, avatar + masked account (single `•  •  •  •  •  •` string)
- * - Rows: Take the tour again · How to get parachutes
+ * - Rows: Settings and theme · Take the tour again · How to get parachutes
  * - Account block: signed in → Exit / Delete account (no sign-in button:
  *   the app has no account)
  * - Legal line
@@ -191,13 +192,13 @@ fun ProfileSheet(
             }
             Spacer(Modifier.height(24.dp))
 
-            // Rows — removed 2026-11-10 (user decision): "Settings and theme"
-            // + "Share App" (not possible right now) and the Premium +
-            // Add-on rows (PremiumScreen is parked with the Premium removal).
-            // To restore a row, uncomment it below + re-add its icon import
-            // (and the onOpenPremium param for the Premium/Add-on rows).
-            // ProfileRow("Settings and theme", Icons.Rounded.Settings, onOpenSettings)
-            // Spacer(Modifier.height(6.dp))
+            // Rows — removed 2026-11-10 (user decision): "Share App" (not
+            // possible right now) and the Premium + Add-on rows
+            // (PremiumScreen is parked with the Premium removal). To restore
+            // a row, uncomment it below + re-add its icon import (and the
+            // onOpenPremium param for the Premium/Add-on rows).
+            ProfileRow("Settings and theme", Icons.Rounded.Settings, onOpenSettings)
+            Spacer(Modifier.height(6.dp))
             // ProfileRow("Share App", Icons.Rounded.Share, ::share)
             // Spacer(Modifier.height(6.dp))
             ProfileRow("Take the tour again", Icons.Rounded.Timeline, onOpenTour)
