@@ -44,6 +44,7 @@ import com.kaizenly.app.ui.screens.BlockSessionScreen
 import com.kaizenly.app.ui.screens.CelebrationScreen
 import com.kaizenly.app.ui.screens.InfoScreen
 import com.kaizenly.app.ui.screens.OnboardingScreen
+import com.kaizenly.app.ui.screens.ParachuteHelpScreen
 import com.kaizenly.app.ui.screens.ProfileSheet
 import com.kaizenly.app.ui.screens.SettingsScreen
 import com.kaizenly.app.ui.theme.KaizenlyTheme
@@ -136,7 +137,7 @@ class MainActivity : ComponentActivity() {
 // NOTE: the sheet's "Settings and theme" row was removed the same day,
 // so SettingsScreen is unreachable until that row returns (or another
 // Settings entry is added).
-private enum class Sheet { NONE, SETTINGS, PROFILE, INFO }
+private enum class Sheet { NONE, SETTINGS, PROFILE, INFO, PARACHUTE_HELP }
 
 /**
  * Task B: Reserve repair on home resume (Blockit parity).
@@ -331,6 +332,7 @@ private fun KaizenlyRoot(
                             revision = revision,
                             onRevision = { revision++ },
                             onOpenProfile = { sheet = Sheet.PROFILE },
+                            onOpenParachuteHelp = { sheet = Sheet.PARACHUTE_HELP },
                             onNeedPermission = {
                                 permissionType = nextPermission(context) ?: PermissionType.ACCESSIBILITY
                                 permissionHelp = true
@@ -364,10 +366,16 @@ private fun KaizenlyRoot(
                                 prefs = prefs,
                                 onDismiss = { sheet = Sheet.NONE },
                                 onOpenSettings = { sheet = Sheet.SETTINGS },
+                                onOpenParachuteHelp = { sheet = Sheet.PARACHUTE_HELP },
                                 onOpenTour = {
                                     sheet = Sheet.NONE
                                     showTour = true
                                 }
+                            )
+
+                            Sheet.PARACHUTE_HELP -> ParachuteHelpScreen(
+                                prefs = prefs,
+                                onClose = { sheet = Sheet.NONE }
                             )
 
                             Sheet.NONE -> Unit

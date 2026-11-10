@@ -38,7 +38,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -89,11 +88,11 @@ fun ProfileSheet(
     onDismiss: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenTour: () -> Unit,
+    onOpenParachuteHelp: () -> Unit,
 ) {
     val c = LocalKaizenColors.current
     val context = LocalContext.current
     var drag by remember { mutableFloatStateOf(0f) }
-    var parachuteHelp by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
     val isSignedIn = remember { prefs.displayName.trim().isNotEmpty() }
 
@@ -203,7 +202,7 @@ fun ProfileSheet(
             // Spacer(Modifier.height(6.dp))
             ProfileRow("Take the tour again", Icons.Rounded.Timeline, onOpenTour)
             Spacer(Modifier.height(6.dp))
-            ProfileChuteRow("How to get parachutes") { parachuteHelp = true }
+            ProfileChuteRow("How to get parachutes", onOpenParachuteHelp)
             // if (!premium) {
             //     ProfileRow("Premium", Icons.Rounded.WorkspacePremium) { onOpenPremium(0) }
             //     Spacer(Modifier.height(6.dp))
@@ -353,12 +352,6 @@ fun ProfileSheet(
 
             Spacer(Modifier.navigationBarsPadding())
         }
-
-        ParachuteHelpSheet(
-            prefs = prefs,
-            visible = parachuteHelp,
-            onDismiss = { parachuteHelp = false }
-        )
     }
 }
 
