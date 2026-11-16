@@ -17,12 +17,15 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.text.format.DateFormat
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.kaizenly.app.MainActivity
 import com.kaizenly.app.R
+import com.kaizenly.app.core.Permissions
 import com.kaizenly.app.core.Prefs
 import com.kaizenly.app.core.TimeUtils
+import java.util.Date
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
@@ -43,6 +46,7 @@ class LockService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var guardianFailures = 0
     private var lastBrokeSet = false
+    private var protectionNoticeSent = false
 
     override fun onCreate() {
         super.onCreate()
@@ -115,6 +119,7 @@ class LockService : Service() {
 
     private fun stopSelfSafely() {
         OverlayController.hideAll()
+        ProtectionNotices.clear(this)
         releaseWakeLock()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -131,6 +136,7 @@ class LockService : Service() {
         if (!LockManager.isEnforcing()) return
         if (BlockAccessibilityService.instance != null) {
             guardianFailures = 0
+            protectionNoticeSent = false
             return
         }
         if (isKeyguardLocked()) return
@@ -149,6 +155,15 @@ class LockService : Service() {
         if (!lastBrokeSet && guardianFailures >= 2) {
             lastBrokeSet = true
             prefs.protectionBroke = true
+        }
+        // Verified: blockit warns once when the guard has failed five ticks in a row.
+        if (!protectionNoticeSent && guardianFailures >= PROTECTION_NOTICE_TICK) {
+            protectionNoticeSent = true
+            if (Permissions.isAccessibilityEnabled(this, BlockAccessibilityService::class.java)) {
+                ProtectionNotices.notifyStuck(this)
+            } else {
+                ProtectionNotices.notifyDisabled(this)
+            }
         }
         // Verified: lock the screen every 3rd threshold tick.
         if (guardianFailures >= 2 && guardianFailures % 3 == 0) {
@@ -239,9 +254,13 @@ class LockService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        // Verified: blockit names the end time in the title and the remainder in the text,
+        // and puts the countdown ring on the large icon.
+        val endClock = DateFormat.getTimeFormat(this).format(Date(state.endAt))
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_kaizenly)
-            .setContentTitle(getString(R.string.notif_session_title))
+            .setLargeIcon(NotificationArt.sessionRing(this, state.progress()))
+            .setContentTitle(getString(R.string.notif_session_title, endClock))
             .setContentText(getString(R.string.notif_session_text, TimeUtils.formatDuration(remaining)))
             .setContentIntent(open)
             .setOngoing(true)
@@ -295,6 +314,9 @@ class LockService : Service() {
     }
 
     companion object {
+        /** Verified: blockit counts `u` and warns at 5 consecutive failed guard ticks. */
+        private const val PROTECTION_NOTICE_TICK = 5
+
         const val ACTION_START = "com.kaizenly.app.action.START_LOCK"
         const val ACTION_STOP = "com.kaizenly.app.action.STOP_LOCK"
         const val CHANNEL_ID = "kaizenly_session"

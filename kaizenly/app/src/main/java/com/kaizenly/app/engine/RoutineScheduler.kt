@@ -8,12 +8,14 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.text.format.DateFormat
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.kaizenly.app.MainActivity
 import com.kaizenly.app.R
 import com.kaizenly.app.core.Prefs
 import java.util.Calendar
+import java.util.Date
 
 /**
  * Auto-session routines. Ported from blockit's routine layer:
@@ -26,12 +28,17 @@ object RoutineScheduler {
 
     private const val REQUEST_START = 3200
     private const val REQUEST_PRE = 3300
-    private const val PRE_ALERT_MS = 5 * 60 * 1000L
+    /** Verified: blockit `auto_session_prealert` defaults to 15 minutes. */
+    private const val PRE_ALERT_MS = 15 * 60 * 1000L
     private const val MAX_EXTENSION_MS = 12 * 60 * 60 * 1000L
 
     const val ACTION_ROUTINE_START = "com.kaizenly.app.action.ROUTINE_START"
     const val ACTION_ROUTINE_PRE = "com.kaizenly.app.action.ROUTINE_PRE"
     const val EXTRA_BAG = "bag"
+
+    /** Epoch ms of the routine start the pre-alert belongs to (blockit `prealert_session_at`). */
+    const val EXTRA_START_AT = "prealert_session_at"
+    const val EXTRA_PRE_MINUTES = "prealert_minutes"
 
     fun rescheduleAll(context: Context) {
         val prefs = Prefs.get(context)
@@ -59,6 +66,8 @@ object RoutineScheduler {
                 Intent(context, RoutinePreAlertReceiver::class.java)
                     .setAction(ACTION_ROUTINE_PRE)
                     .putExtra(EXTRA_BAG, bag)
+                    .putExtra(EXTRA_START_AT, start)
+                    .putExtra(EXTRA_PRE_MINUTES, (PRE_ALERT_MS / 60_000L).toInt())
             )
         }
         setAlarm(
@@ -212,11 +221,13 @@ class RoutinePreAlertReceiver : BroadcastReceiver() {
         val prefs = Prefs.get(context)
         if (!prefs.routineEnabled(bag)) return
         if (LockManager.isActive()) return
-        showPreAlert(context, bag)
+        val minutes = intent?.getIntExtra(RoutineScheduler.EXTRA_PRE_MINUTES, 15) ?: 15
+        val startAt = intent?.getLongExtra(RoutineScheduler.EXTRA_START_AT, 0L) ?: 0L
+        showPreAlert(context, bag, startAt, minutes)
         RoutineScheduler.rescheduleAll(context)
     }
 
-    private fun showPreAlert(context: Context, bag: Int) {
+    private fun showPreAlert(context: Context, bag: Int, startAt: Long, minutes: Int) {
         try {
             val nm = context.getSystemService(NotificationManager::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -224,10 +235,20 @@ class RoutinePreAlertReceiver : BroadcastReceiver() {
                     NotificationChannel(
                         CHANNEL_PRE,
                         context.getString(R.string.notif_channel_routine),
-                        NotificationManager.IMPORTANCE_DEFAULT
-                    )
+                        NotificationManager.IMPORTANCE_HIGH
+                    ).apply {
+                        description = context.getString(R.string.notif_channel_routine_desc)
+                        enableVibration(true)
+                    }
                 )
             }
+            val clock = if (startAt > 0L) {
+                DateFormat.getTimeFormat(context).format(Date(startAt))
+            } else {
+                DateFormat.getTimeFormat(context)
+                    .format(Date(System.currentTimeMillis() + minutes * 60_000L))
+            }
+            val body = context.getString(R.string.notif_pre_text, bag + 1, clock, minutes)
             val open = PendingIntent.getActivity(
                 context,
                 0,
@@ -236,9 +257,12 @@ class RoutinePreAlertReceiver : BroadcastReceiver() {
             )
             val notification = NotificationCompat.Builder(context, CHANNEL_PRE)
                 .setSmallIcon(R.drawable.ic_stat_kaizenly)
+                .setColor(0xFF27F24C.toInt())
                 .setContentTitle(context.getString(R.string.notif_pre_title))
-                .setContentText(context.getString(R.string.notif_pre_text, bag + 1))
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setContentIntent(open)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setAutoCancel(true)
                 .build()
             nm.notify(NOTIFICATION_ID, notification)

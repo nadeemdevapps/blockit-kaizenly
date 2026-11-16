@@ -19,21 +19,46 @@
     <string name="device_admin_label">Kaizenly lock fallback</string>
     <string name="device_admin_description">When the accessibility guardian is unavailable, Kaizenly can turn the screen off to keep the block in place.</string>
 
+    <!-- Ongoing session -->
     <string name="notif_channel_session">Focus session</string>
-    <string name="notif_channel_session_desc">Ongoing countdown while a session is running.</string>
-    <string name="notif_session_title">Kaizenly session active</string>
-    <string name="notif_session_text">%1$s remaining · tap to open</string>
-    <string name="notif_session_break_title">Kaizenly break</string>
-    <string name="notif_session_break_text">Block returns in %1$s · tap to open</string>
+    <string name="notif_channel_session_desc">The running countdown while a session is locked in.</string>
+    <string name="notif_session_title">End of session at %1$s</string>
+    <string name="notif_session_text">%1$s remaining · tap to return to the block</string>
+    <string name="notif_session_break_title">Break time</string>
+    <string name="notif_session_break_text">The block returns in %1$s · tap to open</string>
 
+    <!-- Routine pre-alert -->
     <string name="notif_channel_routine">Routine reminders</string>
-    <string name="notif_pre_title">Routine thodi der me</string>
-    <string name="notif_pre_text">Bag %1$d ka routine 5 minute me shuru hoga.</string>
+    <string name="notif_channel_routine_desc">A heads-up before an automatic routine session starts.</string>
+    <string name="notif_pre_title">Routine starting soon</string>
+    <string name="notif_pre_text">Bag %1$d starts at %2$s — in %3$d minutes. Get ready.</string>
+
+    <!-- Streak nudges -->
     <string name="notif_channel_streak">Streak reminders</string>
-    <string name="notif_channel_streak_desc">An evening nudge if today has no session yet.</string>
+    <string name="notif_channel_streak_desc">An evening nudge if today has no block yet.</string>
+    <string name="notif_streak_title">Time to build</string>
+    <string name="notif_streak_text">Five minutes of focus lays today\'s block.</string>
+    <string name="notif_streak_invite_title">Your first block</string>
+    <string name="notif_streak_invite_text">Five minutes of focus today starts your tower.</string>
+    <string name="notif_streak_restart_title">Your tower has fallen</string>
+    <string name="notif_streak_restart_text">Five minutes of focus today starts a new one.</string>
+
+    <!-- The day is ending -->
+    <string name="notif_danger_title">Your tower is at risk</string>
+    <string name="notif_danger_title_last">Last chance for today</string>
+    <string name="notif_danger_text">Five minutes of focus keeps today\'s block.</string>
+    <string name="notif_danger_text_last">No reserves left. Five minutes of focus today is all that keeps the tower standing.</string>
+    <string name="notif_danger_action">Save the tower</string>
+
+    <!-- Protection warnings -->
+    <string name="notif_protection_channel">Protection alerts</string>
+    <string name="notif_protection_channel_desc">Warnings when the block is running without the protection it needs.</string>
+    <string name="notif_protection_off_title">Block protection is off</string>
+    <string name="notif_protection_off_text">Kaizenly is not in control of this session. Turn accessibility back on and the block returns.</string>
+    <string name="notif_protection_stuck_title">The block is not protected</string>
+    <string name="notif_protection_stuck_text">Accessibility says Kaizenly is on, but Android is not running it. Switch Kaizenly off and on again in accessibility settings.</string>
+    <string name="notif_protection_action">Open settings</string>
+
     <string name="widget_preset_title">Start a session</string>
     <string name="widget_streak_title">Your streak at a glance</string>
-
-    <string name="notif_streak_title">Time to build</string>
-    <string name="notif_streak_text">Five minutes of session lay today\'s block.</string>
 </resources>

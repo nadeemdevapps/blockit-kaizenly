@@ -342,6 +342,11 @@ class Prefs private constructor(context: Context) {
         get() = sp.getBoolean(K_STREAK_REMINDERS, true)
         set(value) = sp.edit().putBoolean(K_STREAK_REMINDERS, value).apply()
 
+    /** Verified: blockit `first_block_invite_sent` — the first-block nudge fires once. */
+    var streakInviteSent: Boolean
+        get() = sp.getBoolean(K_STREAK_INVITE_SENT, false)
+        set(value) = sp.edit().putBoolean(K_STREAK_INVITE_SENT, value).apply()
+
     /** Routine 1..3 each use their own bag when this setting is on (free). */
     var routineOwnBag: Boolean
         get() = sp.getBoolean(K_ROUTINE_OWN_BAG, false)
@@ -478,6 +483,7 @@ class Prefs private constructor(context: Context) {
         private const val K_REPAIRED_STREAK_DAYS = "repaired_days"
         private const val K_THEME_MODE = "theme_mode"
         private const val K_STREAK_REMINDERS = "streak_reminders"
+        private const val K_STREAK_INVITE_SENT = "streak_invite_sent"
         private const val K_ROUTINE_OWN_BAG = "routine_own_bag"
         private const val K_BAG_BEFORE_ROUTINE = "bag_before_routine"
         private const val K_ROUTINE_TAB = "routine_tab"
