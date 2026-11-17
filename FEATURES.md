@@ -359,8 +359,11 @@ These are honest open items, not hidden behaviour:
    Profile sheet are placeholders (toast / TODO). (Google sign-in and "Leave a
    review" were removed in the free version, 2026-11-10.)
 2. X and Website URLs in Info are placeholders pending user input.
-3. Streak-widget overflow with a >28-day streak is not yet live-verified (the 1-year backup exists
-   for testing). Tower multi-floor scrubber **was** live-verified with 366 days / 53 floors.
+3. Streak-widget overflow: the widget used to cap its number at 28 even with a 366-day tower;
+   fixed 2026-11-17 by taking the number from the home badge's full-history streak source, which
+   makes the 3-digit label + extra-row/DST_OUT-fade path reachable. Device verification pending
+   (wireless ADB port rotated). Tower multi-floor scrubber **was** live-verified with 366 days /
+   53 floors, and the Tower pill reads 366 at scroll 0 (matches Blockit).
 4. Final motion QA pass (slide/celebration transitions) still pending.
 5. Bottom-nav parachute/bag badge remainder from the tiny-animation list is open.
 6. Billing / Play Integrity / Firebase are intentionally absent; purchases and premium are

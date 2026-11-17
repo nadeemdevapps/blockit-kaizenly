@@ -13,6 +13,7 @@ import com.kaizenly.app.MainActivity
 import com.kaizenly.app.R
 import com.kaizenly.app.core.Prefs
 import com.kaizenly.app.core.TimeUtils
+import com.kaizenly.app.data.SessionRepository
 import com.kaizenly.app.data.db.KaizenDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -205,13 +206,10 @@ class StreakWidgetProvider : AppWidgetProvider() {
                 calendar.add(Calendar.DAY_OF_YEAR, 1)
             }
 
-            var streak = 0
-            var cursor = 27
-            if (!met[cursor]) cursor--
-            while (cursor >= 0 && met[cursor]) {
-                streak++
-                cursor--
-            }
+            // Use the same full-history source as the home streak badge and the Tower.
+            // Counting only the 28 cells above capped the widget at 28 even when the
+            // tower has 366 days (the 28-day array is only for the grid, not the number).
+            val streak = SessionRepository(context).currentStreak()
             WidgetArt.Streak(
                 streak = streak,
                 met = met,
