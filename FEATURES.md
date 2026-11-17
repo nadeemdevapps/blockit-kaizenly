@@ -359,13 +359,16 @@ These are honest open items, not hidden behaviour:
    Profile sheet are placeholders (toast / TODO). (Google sign-in and "Leave a
    review" were removed in the free version, 2026-11-10.)
 2. X and Website URLs in Info are placeholders pending user input.
-3. Tower multi-floor scrubber and streak-widget overflow are not yet live-verified (device
-   history too short; a 1-year backup exists for testing).
+3. Streak-widget overflow with a >28-day streak is not yet live-verified (the 1-year backup exists
+   for testing). Tower multi-floor scrubber **was** live-verified with 366 days / 53 floors.
 4. Final motion QA pass (slide/celebration transitions) still pending.
 5. Bottom-nav parachute/bag badge remainder from the tiny-animation list is open.
 6. Billing / Play Integrity / Firebase are intentionally absent; purchases and premium are
    local flags (documented in `kaizenly/SPEC.md` §10–§11).
 7. App-usage table is stored and backed up but no UI reads it yet.
+8. Blockit's "protection off" / "protection stuck" notifications (fired from `j9.a.onTimeTick`
+   via `x.M()` / `x.N()`) are deliberately absent — Kaizenly's watchdog + block-screen re-show is
+   the safety net. See `kaizenly/SPEC.md` §14.4.
 
 ---
 

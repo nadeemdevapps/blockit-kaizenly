@@ -338,3 +338,18 @@ User decision (2026-11-17): a session may run up to **15 h (900 min)** instead o
 | Routine-aware end | `RoutineScheduler.MAX_EXTENSION_MS = PREMIUM_MAX_MINUTES` (was 12 h) |
 | Widget presets | `WidgetPrefs.MAX_MINUTES = 900`, used by the preset wheel and the widget editor |
 | Unchanged | the > 180 min gate still needs ≥ 1 parachute; the +15 hold still stops at 60 added minutes |
+
+### 14.4 "Protection off" notification — deliberately skipped
+
+Blockit's `j9.a.onTimeTick` calls `x.f.M()` (see `analysis/jadx/sources/j9/a.java` around line 728
+and `androidx/emoji2/text/x.java` lines 341–360) when the accessibility guardian stays down for a
+few ticks during a session. `M()` posts a persistent `NOTIFICATION_CHANNEL_V2` notification
+(`notification_protection_off_title` / `_desc`) whose tap opens `GuardianPassActivity`; `N()` is
+the "protection stuck" variant.
+
+Kaizenly does **not** ship this notification (user decision 2026-11-17). Its watchdog plus
+block-screen re-show is the safety net, and blockit's trigger has several hard-to-copy conditions
+(call in progress, keyguard, leave-pass, 1/2/5-tick thresholds). If a real user reports that the
+block silently failed after they switched accessibility off mid-session, add the simplest version
+later — one non-ongoing notification that opens the accessibility settings — without reproducing
+blockit's exact thresholds.
