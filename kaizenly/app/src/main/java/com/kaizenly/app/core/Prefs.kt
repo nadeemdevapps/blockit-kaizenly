@@ -308,7 +308,7 @@ class Prefs private constructor(context: Context) {
     fun routineMinutes(bag: Int): Int = sp.getInt("routine_minutes_$bag", 60)
 
     fun setRoutineMinutes(bag: Int, minutes: Int) =
-        sp.edit().putInt("routine_minutes_$bag", minutes.coerceIn(5, 720)).apply()
+        sp.edit().putInt("routine_minutes_$bag", minutes.coerceIn(5, PREMIUM_MAX_MINUTES)).apply()
 
     fun routineHour(bag: Int): Int = sp.getInt("routine_hour_$bag", 0)
 
@@ -452,7 +452,13 @@ class Prefs private constructor(context: Context) {
         const val MAX_SETTINGS_PASSES = 3
         const val SETTINGS_PASS_MS = 60_000L
         const val FREE_MAX_MINUTES = 180
-        const val PREMIUM_MAX_MINUTES = 720
+        /**
+         * Longest session the app accepts: 15 hours. blockit 2.2.7 capped a
+         * session at 12 h (720 min); Kaizenly lifts that to 15 h at the user's
+         * request. The same ceiling backs the routine duration and the widget
+         * preset wheel, so all three stay in step.
+         */
+        const val PREMIUM_MAX_MINUTES = 900
 
         /**
          * Parachutes a fresh install starts with. One is enough to unlock a

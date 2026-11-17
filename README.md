@@ -53,7 +53,7 @@ parity pass.
 
 ## 2. What the app does
 
-1. **Pick a duration** — 15 min, 45 min, 3 hours or a custom value (3–12 h, premium) using the
+1. **Pick a duration** — 15 min, 45 min, 3 hours or a custom value (3–15 h) using the
    same square preset grid and ruler wheel as the reference app. The pixel countdown fades from
    cream to orange as the duration grows (0 → 180 min).
 2. **Pick a bag** — a bag is a named set of apps. When a session starts, every app inside the

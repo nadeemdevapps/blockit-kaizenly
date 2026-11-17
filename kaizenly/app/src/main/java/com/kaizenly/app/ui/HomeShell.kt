@@ -144,14 +144,16 @@ fun HomeShell(
     var presetAnimationId by remember { mutableIntStateOf(0) }
     // The preset widget opens the app with its timer; apply it when it changes.
     LaunchedEffect(initialMinutes) {
-        if (initialMinutes != null && initialMinutes in 1..720) minutes = initialMinutes
+        if (initialMinutes != null && initialMinutes in 1..Prefs.PREMIUM_MAX_MINUTES) {
+            minutes = initialMinutes
+        }
     }
     LaunchedEffect(presetAnimationRequest) {
         val request = presetAnimationRequest ?: return@LaunchedEffect
         val (target, requestId) = request
         val start = minutes
         if (start != target) {
-            val duration = maxOf(1000, (abs(target - start) % 720) * 10)
+            val duration = maxOf(1000, (abs(target - start) % Prefs.PREMIUM_MAX_MINUTES) * 10)
             var lastMinute = start
             var lastHapticAt = System.currentTimeMillis()
             animate(
@@ -271,9 +273,10 @@ fun HomeShell(
                     onOpenCustom = {
                         // Premium removed 2026-11-10: the custom card is free
                         // for everyone now — `s.java` case 12: wheel jumps to
-                        // max(180, 720) and the wheel range becomes 180..720;
-                        // there is no separate screen.
-                        minutes = 720
+                        // max(180, ceiling) and the wheel range becomes
+                        // 180..ceiling; there is no separate screen. The
+                        // ceiling is 900 (15 h); blockit used 720.
+                        minutes = Prefs.PREMIUM_MAX_MINUTES
                         customEditor = true
                     },
                     // Premium removed 2026-11-10: custom card is free for everyone.

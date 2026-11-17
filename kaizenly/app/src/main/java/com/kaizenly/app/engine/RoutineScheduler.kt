@@ -30,7 +30,8 @@ object RoutineScheduler {
     private const val REQUEST_PRE = 3300
     /** Verified: blockit `auto_session_prealert` defaults to 15 minutes. */
     private const val PRE_ALERT_MS = 15 * 60 * 1000L
-    private const val MAX_EXTENSION_MS = 12 * 60 * 60 * 1000L
+    /** Same ceiling as a session: 15 h (`Prefs.PREMIUM_MAX_MINUTES`), blockit used 12 h. */
+    private val MAX_EXTENSION_MS = Prefs.PREMIUM_MAX_MINUTES * 60 * 1000L
 
     const val ACTION_ROUTINE_START = "com.kaizenly.app.action.ROUTINE_START"
     const val ACTION_ROUTINE_PRE = "com.kaizenly.app.action.ROUTINE_PRE"
@@ -145,7 +146,7 @@ object RoutineScheduler {
 
     /**
      * Verified: `j9.a.r(long,long)`.
-     * Extends the planned end up to the end of the next routine window(s), capped at 12 h.
+     * Extends the planned end up to the end of the next routine window(s), capped at 15 h.
      * Only while at least one routine is enabled and the user has a parachute.
      */
     fun routineAwareEnd(context: Context, plannedEnd: Long, now: Long): Long {

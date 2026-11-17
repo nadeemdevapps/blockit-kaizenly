@@ -14,7 +14,13 @@ object WidgetPrefs {
 
     private const val NAME = "kaizenly"
     private const val SEP = "#"
-    const val MAX_MINUTES = 720
+
+    /**
+     * Longest widget preset, in minutes: 15 h — the same ceiling as the manual
+     * session wheel (`Prefs.PREMIUM_MAX_MINUTES`, 900). blockit capped presets
+     * at 720.
+     */
+    const val MAX_MINUTES = 900
     const val MAX_PRESETS = 3
 
     private fun sp(context: Context): SharedPreferences =

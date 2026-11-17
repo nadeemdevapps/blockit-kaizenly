@@ -17,7 +17,7 @@ Legend: **V** = verified by reading shipped code, **R** = verified with REA.
 | Session keys: `END_OF_LOCK_IN_MILLIS`, `SECONDS_TO_END`, `START_OF_LOCK_IN_MILLIS`, `LEG_END_IN_MILLIS`, `STATS_LOGGED_UNTIL`. | V `j9.a.t(int)`, `j9.a.s()` |
 | Start ignores a request while a session is live (`setEndOfLock` returns early). | V `j9.a.t(int)` |
 | Start sets `start = now`, `end = now + minutes`, `legEnd = end`, then stores `SECONDS_TO_END = round((end-now)/1000)`. | V `j9.a.t(int)` |
-| Routine-aware extension: if any routine is enabled AND parachute count ≥ 1, the end may be pushed to the end of the next routine window, capped at `now + 12h`. | V `j9.a.t(int)`, `j9.a.r(long,long)` |
+| Routine-aware extension: if any routine is enabled AND parachute count ≥ 1, the end may be pushed to the end of the next routine window, capped at `now + 15h` (blockit: 12 h). | V `j9.a.t(int)`, `j9.a.r(long,long)` |
 | Add time (`+seconds`) moves `END_OF_LOCK_IN_MILLIS` and `SECONDS_TO_END` forward. | V `j9.a.c(int)` |
 | Stats are flushed in whole minutes (max 1440) since `STATS_LOGGED_UNTIL`. | V `j9.a.d()` |
 | End of session: flush stats, set `STATS_LOGGED_UNTIL=0`, tell the stats layer, stop `LockService`, release wake lock. | V `j9.a.b()` |
@@ -206,7 +206,8 @@ Runs from the 1-second ticker of `LockService`.
 - `sounds_owned` (product `sounds_pack`).
 - Parachutes: `parachute_x1/x3/x10`, count protected by an HMAC signature
   (`parachute_count` + `parachute_sig`), default 1 when an e-mail is set.
-- Free max session length 180 min, premium 720 min (enforced by the duration wheel).
+- Free max session length 180 min, premium 900 min = 15 h (enforced by the duration
+  wheel; blockit capped premium at 720 min — see §14.3).
 - Free users are pinned to bag 0.
 
 ## 11. Known deviations for Kaizenly v1 (documented)
@@ -322,3 +323,18 @@ Full design, rationale, edge cases and file map: [`../SESSION_BREAK_FEATURE.md`]
 | Why | a session over 3 h needs 1 on board and a +15 hold needs 1 on board; blockit granted 1 default parachute only when an e-mail was set, and Kaizenly has no account |
 | Written once | the grant is stored on the first read of `parachute_count`, so it cannot be collected twice; afterwards the normal signed earn/spend rules apply (0..99) |
 | Copy | `parachuteHelpDocument` and the "What parachutes are" section of the in-app help state the starter grant (`ParachuteHelpDocTest` guards the line) |
+
+### 14.3 Fifteen-hour ceiling
+
+User decision (2026-11-17): a session may run up to **15 h (900 min)** instead of blockit's
+12 h. One constant backs every entry point, so they cannot drift:
+
+| Where | Value / source |
+|---|---|
+| Manual session | `LockManager.start` clamps to `Prefs.PREMIUM_MAX_MINUTES` (900) |
+| Custom wheel | `SessionScreen` wheel range `180..900`; the Custom card reads 15:00 and opens custom mode at 900 |
+| Preset animation | duration keyed to `Δ % 900` in `HomeShell` |
+| Routine duration | `Prefs.setRoutineMinutes` and both `RoutinesScreen` knobs clamp 5..900; the overlap highlight spans up to 900 |
+| Routine-aware end | `RoutineScheduler.MAX_EXTENSION_MS = PREMIUM_MAX_MINUTES` (was 12 h) |
+| Widget presets | `WidgetPrefs.MAX_MINUTES = 900`, used by the preset wheel and the widget editor |
+| Unchanged | the > 180 min gate still needs ≥ 1 parachute; the +15 hold still stops at 60 added minutes |

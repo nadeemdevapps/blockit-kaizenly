@@ -53,12 +53,12 @@ Present on all four tabs (`HomeShell.kt` → `TopBar`), 60 dp tall under the sta
 | Block | Detail |
 |---|---|
 | Timer glass | `surfaceBright` card, 24 dp corners, 12 dp sides / 16 dp top / 12 dp bottom, 24 dp inner padding. Inside: `SquareTimer` pixel digits (17 columns, middle-row colon, 15 dp cells at 3×, one-cell gaps). Ink colour interpolates **cream → accent over 0–180 minutes**. |
-| Preset grid | Square block = `0.86 × width`. Four cards, 6 dp gaps, mixed 24/12 dp corners: **15 / 45 / 3 hours / Custom (12:00)**. Cards highlight continuously by distance from the wheel value (per-preset `fMax` curve, 180 ms colour animation) and text switches to whichever of creamVariant / `presetSelectedText` has the higher WCAG contrast. Top row weight 2, bottom row weight 5. |
-| Custom card | Premium only (lock glyph + 50 % alpha when not owned; tap opens Premium). Tapping sets the wheel to 720 and clamps the wheel range to 180..720. The "i" badge is decorative (blockit's `starInfo` had no action either). Accent band blinks while armed. |
-| Wheel column | 96 dp wide. `MinuteWheel` range 1..720 — 60 marks, pitch `height/30`, 2 dp round stroke, 24 dp inset, 6 dp accent band at `shift ± height/2`, drag = 60 min per wheel height, 1–2 ms haptic per changed minute. Below it a 92 dp chevron card (top 12 / bottom 24 corners, 1 dp `outline`): tap ±1 min, hold repeats every 85 ms, then 30 ms after 900 ms. |
+| Preset grid | Square block = `0.86 × width`. Four cards, 6 dp gaps, mixed 24/12 dp corners: **15 / 45 / 3 hours / Custom (15:00)**. Cards highlight continuously by distance from the wheel value (per-preset `fMax` curve, 180 ms colour animation) and text switches to whichever of creamVariant / `presetSelectedText` has the higher WCAG contrast. Top row weight 2, bottom row weight 5. |
+| Custom card | Premium only (lock glyph + 50 % alpha when not owned; tap opens Premium). Tapping sets the wheel to 900 and clamps the wheel range to 180..900. The "i" badge is decorative (blockit's `starInfo` had no action either). Accent band blinks while armed. |
+| Wheel column | 96 dp wide. `MinuteWheel` range 1..900 — 60 marks, pitch `height/30`, 2 dp round stroke, 24 dp inset, 6 dp accent band at `shift ± height/2`, drag = 60 min per wheel height, 1–2 ms haptic per changed minute. Below it a 92 dp chevron card (top 12 / bottom 24 corners, 1 dp `outline`): tap ±1 min, hold repeats every 85 ms, then 30 ms after 900 ms. |
 | Slide footer | 72 dp `SlideToAction`, label "SLIDE TO START". If Accessibility is off it opens the permission sheet instead of starting. On commit: heavy haptic, 1050 ms "YOUR SESSION / is about to begin / N minutes · Bag N" overlay (0.97 background), then the session starts. |
-| Length gates | Free max 180 min, Premium max 720 min (`LockManager.start`). > 180 min **requires ≥ 1 parachute**, otherwise a "Parachute required" dialog offers to open the Bag tab. |
-| Preset animation | Tapping a preset animates the wheel from the current value to the target: duration `max(1000, Δ%720×10)` ms with `EaseFast`, one 1–2 ms haptic per minute crossed. |
+| Length gates | Free max 180 min, Premium max 900 min = 15 h (`LockManager.start`). > 180 min **requires ≥ 1 parachute**, otherwise a "Parachute required" dialog offers to open the Bag tab. |
+| Preset animation | Tapping a preset animates the wheel from the current value to the target: duration `max(1000, Δ%900×10)` ms with `EaseFast`, one 1–2 ms haptic per minute crossed. |
 
 ---
 
@@ -88,10 +88,10 @@ Present on all four tabs (`HomeShell.kt` → `TopBar`), 60 dp tall under the sta
 | Sled switch | 72×128 dp vertical `SledSwitch` ("I"/"O" labels, padlock when locked). Drag > 15 % of the half height to commit; a tap is a no-op (blockit behaviour). |
 | Week card | `surfaceVariant`, bottom corners 16 dp. Seven day faders (tap or drag to toggle), haptics `faderOn` / `faderOff`. Empty day set turns the routine off. |
 | Facts row | Next-start label, number of active days, and the duration. |
-| START / END knobs | Two `RombiKnob` cards. Start knob changes start time (duration must stay 5..720 min); end knob changes duration (5..720 min). Knob step 5 ms haptic, wall 16 ms, release waveform. |
+| START / END knobs | Two `RombiKnob` cards. Start knob changes start time (duration must stay 5..900 min); end knob changes duration (5..900 min). Knob step 5 ms haptic, wall 16 ms, release waveform. |
 | Enable gates | ≥ 1 parachute → overlap check → exact-alarm permission → on. (Routines are free in the initial version — the Premium gate was removed.) Overlap dialog: "These routines overlap … Turn on anyway / Not now". Exact-alarm sheet: "Automatic routine" rationale, Activate → `ACTION_REQUEST_SCHEDULE_EXACT_ALARM`, auto-enables on `ON_RESUME` when granted. Disable is always allowed. |
 | Scheduling **[B]** | Per routine: a start alarm and a 5-minute pre-alert notification ("Bag N ka routine 5 minute me shuru hoga."). Runs on the chosen weekdays only. Changes reschedule after a 500 ms debounce. |
-| Routine-aware end **[B]** | If a routine is enabled and ≥ 1 parachute exists, a manually started session may be extended to the end of the next routine window, capped at `now + 12 h`. |
+| Routine-aware end **[B]** | If a routine is enabled and ≥ 1 parachute exists, a manually started session may be extended to the end of the next routine window, capped at `now + 15 h`. |
 | Own-bag setting | Free: "Each routine, its own bag": routine *i* uses bag *i*; the bag in hand is restored when the routine session ends. |
 | Break pill | While breaking, the streak badge is hidden here and the accent `mm:ss` pill occupies the same slot (see §8). **[K]** |
 
@@ -289,7 +289,7 @@ Widget editor (`WidgetWheelActivity`) uses the platform `performHapticFeedback(L
 |---|---|
 | `SlideToAction` | 72 dp footer. Handle follows the finger, arms at ~82 %, 12 haptics, disabled state nudges without following. Used for "SLIDE TO START", block-screen exit, premium unlock, onboarding finish. |
 | `SledSwitch` | Vertical I/O two-position switch; knob = width−10 × height/2−10; 1.2 dp `#33000000` outline on the empty half; commit after 15 % travel; tap = no-op; lock fades in over 260 ms. |
-| `MinuteWheel` | 60 rallies, 1..720, drag 60 min per height, end-stop wobble (`0 → −1/8 → +1/8 → −1/6 → +1/6 → 0` over 300 ms) + 3-pulse buzz once per limit approach; accent band blinks in custom mode. |
+| `MinuteWheel` | 60 rallies, 1..900, drag 60 min per height, end-stop wobble (`0 → -1/8 → +1/8 → -1/6 → +1/6 → 0` over 300 ms) + 3-pulse buzz once per limit approach; accent band blinks in custom mode. |
 | `RotaryWheel` (Stats) | Marker angle follows the drag fraction (25 % sensitivity), decelerating settle, direct tap, 8 ms haptics. |
 | `RombiKnob` (Routines) | Rotating start/end knobs with step/wall/release haptics and settle animation. |
 | `RoutineDayFaders` | Seven day bars; tap/drag toggles; distinct on/off waveforms. |
@@ -333,7 +333,7 @@ The routine toggle asks for "Alarms & reminders" access when it is missing.
 | Widget | Detail |
 |---|---|
 | Preset | Idle: chevron, up to 3 preset boxes and an add slot, plus a play button. Tapping a preset opens the app with that timer; play starts a session; add opens the wheel editor. When a session runs it becomes a countdown with the remaining time. Text clamps 6–24 sp using box height and `(contentWidth − 8)/2.2`; API 31+ gaps clamp 3–8 dp. |
-| Wheel editor | Full-screen outline-free wheel to add/edit up to 3 presets (1–720 min); trash press 0.88×/110 ms, release 1.0×/160 ms + tick. |
+| Wheel editor | Full-screen outline-free wheel to add/edit up to 3 presets (1–900 min); trash press 0.88×/110 ms, release 1.0×/160 ms + tick. |
 | Streak | 28-day grid (today = index 27), weekly columns at `(cell + gap)`, integer-cell digit bitmaps, repaired cells clear an inset and add a 40 % accent core, overflow row + `DST_OUT` fade. Quiet cells are 40 % alpha on light theme. Pulses alternately every 1100 ms after 20:00 when today is unmet and no session runs; click opens the Tower. |
 | Preferences | `presets_from_widget_<id>`, `selected_preset_widget_<id>`; streak target 5 min from `streak5_since`, else 1 min; repaired days count. |
 | Tests | `WidgetArtTest` for sizing/bitmap rules. |

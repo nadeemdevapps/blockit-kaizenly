@@ -212,7 +212,10 @@ fun RoutinesScreen(
             val endB = (startB + durationB) % 1440
             if (!windowsOverlap(startA, endA, duration, startB, endB, durationB)) continue
             val from = min(startA, startB)
-            val span = min(720, max(absoluteEnd(startA, duration), absoluteEnd(startB, durationB)) - from)
+            val span = min(
+                Prefs.PREMIUM_MAX_MINUTES,
+                max(absoluteEnd(startA, duration), absoluteEnd(startB, durationB)) - from
+            )
             val to = (from + span) % 1440
             return RoutineOverlap(other, from, to)
         }
@@ -477,7 +480,7 @@ fun RoutinesScreen(
                         label = "START",
                         canChange = { value ->
                             val newDuration = ((endTotal - value) % 1440 + 1440) % 1440
-                            newDuration in 5..720
+                            newDuration in 5..Prefs.PREMIUM_MAX_MINUTES
                         },
                         onChange = { value ->
                             prefs.setRoutineTime(selected, value / 60, value % 60)
@@ -495,7 +498,7 @@ fun RoutinesScreen(
                         label = "END",
                         canChange = { value ->
                             val newDuration = ((value - startTotal) % 1440 + 1440) % 1440
-                            newDuration in 5..720
+                            newDuration in 5..Prefs.PREMIUM_MAX_MINUTES
                         },
                         onChange = { value ->
                             val newDuration = ((value - startTotal) % 1440 + 1440) % 1440

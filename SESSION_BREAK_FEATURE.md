@@ -65,7 +65,8 @@ Rules:
 | 61 – 120 min | 3 |
 | 3 h | 4 |
 | 4 h | 5 |
-| 12 h (premium max) | 13 |
+| 12 h | 13 |
+| 15 h (longest session) | 16 |
 
 `cost = 1 + ceil(remaining / 60 min)`, minimum 2. The base 1 is the normal exit price; each
 started hour that is being discarded adds one. The 30-minute break is a flat 1 because it keeps

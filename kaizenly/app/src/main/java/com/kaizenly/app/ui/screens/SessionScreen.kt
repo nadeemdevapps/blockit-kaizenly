@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kaizenly.app.core.Prefs
 import com.kaizenly.app.ui.components.BlockCard
 import com.kaizenly.app.ui.components.KaizenHaptics
 import com.kaizenly.app.ui.components.LockGlyph
@@ -86,9 +87,9 @@ fun SessionScreen(
     var starting by remember { mutableStateOf(false) }
 
     // Custom mode (`HomeActivity.f4061x0`) is a wheel range, not a separate screen:
-    // the preset grid and the slide footer stay, the wheel is clamped to 180..720.
+    // the preset grid and the slide footer stay, the wheel is clamped to 180..900.
     val wheelMin = if (customEditor) 180 else 1
-    val wheelMax = 720
+    val wheelMax = Prefs.PREMIUM_MAX_MINUTES
     val shownMinutes = minutes
 
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -427,8 +428,9 @@ private fun CustomCard(
     val hapticsEnabled = LocalKaizenHaptics.current
 
     // `D1()`: max(180, custom_preset_minutes) - blockit never writes that pref,
-    // so the card reads 12:00 and custom mode starts at 720.
-    val target = maxOf(180, 720)
+    // so the card reads the ceiling and custom mode starts there: 12:00 in
+    // blockit (720), 15:00 in Kaizenly (900).
+    val target = maxOf(180, Prefs.PREMIUM_MAX_MINUTES)
     val frac = presetFraction(minutes, target)
     val bg by animateColorAsState(
         targetValue = if (armed) c.accent else lerp(c.surfaceVariant, c.cream, frac),
