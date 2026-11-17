@@ -28,7 +28,7 @@ Read-only analysis. No source code changes. Evidence from decompiled target (`an
 | 12 | Profile chip enter | z8.e3.g | **MISSING** (confirmed — no ProfileSheet entrance anim) |
 | 13 | Onboarding transition set | BoardingActivity | MISSING (most) |
 | 14 | Chute count pop (1.35× scale) | HomeActivity.u ~6543 (controlChuteCount) | **MATCHED** (BagsScreen count pops 1.35×/130ms → Overshoot 240ms on increase) |
-| 15 | controlChuteBadge dot scale-in 200ms | HomeActivity.u ~6624 + nav_bag badge | **PARTIAL** — supply-box dot animates 0↔1 200ms; BottomNav bag badge still MISSING |
+| 15 | controlChuteBadge dot scale-in 200ms | HomeActivity.u ~6624 + nav_bag badge | **MATCHED** — supply-box dot + BottomNav bag badge both scale 0↔1 200ms at 0 chutes (device-verified 2026-11-17) |
 | 16 | warning_parachutes icon scale toggle | HomeActivity.u 6604–6619 | **N/A** (dead in target — id never in any layout) |
 | 17 | Top-sheet window slide (profile dialog) | res/anim/top_sheet_in·out + z8.c3 | MISSING (Kaizenly ProfileSheet has no enter/exit anim) |
 | 18 | Profile chip/avatar press (0.8/120ms) | z8.c3.dispatchTouchEvent | PARTIAL (rows use PressScale 0.955/90) |
@@ -180,8 +180,8 @@ Raw `.animate()` calls from `it.mirko.activities.BoardingActivity`:
 
 ### 15. controlChuteBadge dot scale-in — RESOLVED LOCATION (2026-11-02)
 - **Target:** `_include_bag.xml:64` — 8dp square `controlChuteBadge` (end|top of chute info card, initial `scaleX/Y=0`, `colorPrimaryContainer`). `HomeActivity.u(int)` ~6624: `animate().scaleX(count==0 ? 1 : 0)...setDuration(200ms)` — dot appears when chute count hits 0. **Same method also toggles the nav_bag badge:** count==0 → `nav.setBadge(R.id.nav_bag)` + `warning_parachutes` scale 1; count>0 → nav_bag card `scale 0` + warning icon `scale→0`.
-- **Kaizenly:** `BagsScreen` supply-box badge now animates its `Modifier.scale` 0↔1 (`tween(200)`) with the count, so it shows only at 0 chutes. BottomNav still has **no nav_bag badge** (open: needs a badge slot on the Bags nav item).
-- **Status:** PARTIAL → **supply-box badge toggle DONE 2026-11-02** (device: dot visible at 0, gone at 1). nav_bag badge still MISSING.
+- **Kaizenly:** `BagsScreen` supply-box badge animates its `Modifier.scale` 0↔1 (`tween(200)`) with the count. `HomeShell.BottomNav` now also overlays a 6dp square badge (2dp rounded corners, `tween(200)`) on the Bag item, driven by the same `parachutes == 0` signal.
+- **Status:** **MATCHED (2026-11-17)** — both halves done and device-verified: 0 chutes → dot visible on the Bag nav item and the supply box; restored to 98 → both gone.
 
 ### 16. warning_parachutes icon scale toggle — RESOLVED: dead in target (2026-11-02)
 - **Target:** `HomeActivity.u(int)` ~6604–6619: `f4012k0 = findViewById(R.id.warning_parachutes)` (z8.i2:184) — but `warning_parachutes` exists **only in `ids.xml`/`public.xml`, no layout references it** → `findViewById` returns **null** → all scale toggles are null-guarded no-ops. Dead code (icon was planned but never placed in a layout).

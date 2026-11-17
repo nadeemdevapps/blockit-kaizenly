@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
@@ -318,7 +319,7 @@ fun HomeShell(
             }
         }
 
-        BottomNav(tab = tab) { index ->
+        BottomNav(tab = tab, parachutes = prefs.parachutes) { index ->
             if (hapticsEnabled) haptics.tap()
             scope.launch { pager.animateScrollToPage(index) }
         }
@@ -606,7 +607,7 @@ private fun BreakStatRow(label: String, value: String) {
 
 // ------------------------------------------------------------------ bottom nav
 @Composable
-private fun BottomNav(tab: Int, onSelect: (Int) -> Unit) {
+private fun BottomNav(tab: Int, parachutes: Int, onSelect: (Int) -> Unit) {
     val c = LocalKaizenColors.current
     Box(
         Modifier
@@ -650,6 +651,26 @@ val pill by animateFloatAsState(if (selected) 1f else 0f, tween(340, easing = Ea
                             .background(c.selectedPill.copy(alpha = pill))
                     )
                     NavGlyph(index, tint, c.accent.copy(alpha = 0.95f), selected)
+                    // Blockit `HomeActivity.u(int)` -> `nav.setBadge(R.id.nav_bag)` when the
+                    // parachute count hits 0: a 6dp square badge (6dp margin, sharp corners)
+                    // on the Bag item, scaling 0<->1 over 200ms. Same signal as the
+                    // BagsScreen supply-box dot, so both appear/disappear together.
+                    if (index == 1) {
+                        val badgeScale by animateFloatAsState(
+                            targetValue = if (parachutes == 0) 1f else 0f,
+                            animationSpec = tween(200),
+                            label = "navBagBadge"
+                        )
+                        Box(
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 6.dp, end = 6.dp)
+                                .size(6.dp)
+                                .scale(badgeScale)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(c.accent)
+                        )
+                    }
                 }
             }
         }
