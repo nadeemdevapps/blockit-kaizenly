@@ -73,7 +73,7 @@ Present on all four tabs (`HomeShell.kt` → `TopBar`), 60 dp tall under the sta
 | Slots | All 6 slots are free. Filled slot shows a 30 dp app icon (9 dp corners); empty shows a 12 dp cream square at 25 %. Tapping a slot opens **App Picker**. |
 | App picker **[B]** | Full-screen sheet: search field "Search apps", installed-app list with icons, selected count vs. limit (6), Save. Helper line: "Only these apps will open while the session is running." |
 | Supply row | 183 dp row. Chute card 81 dp wide: 52 dp chute token, count at 30 sp, accent badge dot when count = 0. Count pops 1×→1.35× over 130 ms then back over 240 ms overshoot when it increases. Buy tiles **+1 Rs 460 · +3 Rs 920 · +10 Rs 2,200** are kept as-is visually, but tapping one opens a "Totally free" bottom sheet instead of a purchase — parachutes are never sold, they are earned free by the parachute streak (see §10). The sheet and the help sheet are hosted in `HomeShell` above the pager (not inside the Bag page), so the sheet renders as a proper overlay on the Bag tab and never appears on another tab; leaving the Bag tab dismisses it. |
-| Parachute storage | `parachute_count` + HMAC-SHA256 signature; tampering resets to 0. Range 0..99. The parachute streak counter (`parachute_streak` + last qualifying day) is signed the same way. See §10. |
+| Parachute storage | `parachute_count` + HMAC-SHA256 signature; tampering resets to 0. Range 0..99; a fresh install starts at 2 (§10). The parachute streak counter (`parachute_streak` + last qualifying day) is signed the same way. See §10. |
 
 ---
 
@@ -173,6 +173,7 @@ Present on all four tabs (`HomeShell.kt` → `TopBar`), 60 dp tall under the sta
 | Rule | Detail |
 |---|---|
 | What they are | Emergency exits that end a block early. Stored as a signed integer (`parachute_count` + HMAC), 0..99. |
+| Starting balance | A fresh install starts with **2** parachutes (`Prefs.DEFAULT_PARACHUTES`, written once on the first read) so a session over 3 h and a +15 hold already work. blockit's own rule granted 1, and only when an e-mail was set — Kaizenly has no account, so the grant is unconditional. |
 | Where they are spent | +15 extension needs one on board (not consumed), exiting early consumes them, a break consumes 1. |
 | Exit cost **[K]** | `1 + ceil(remaining hours)`, minimum 2. 31–60 min → 2, 61–120 → 3, 3 h → 4, 4 h → 5. |
 | Break cost **[K]** | Flat 1 per 30-minute break. |

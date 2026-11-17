@@ -159,7 +159,7 @@ fun parachuteHelpDocument(streak: Int, balance: Int): String {
         How to get parachutes — Kaizenly
 
         WHAT PARACHUTES ARE
-        Parachutes are your emergency exits. Ending a focus session early is a deliberate choice, not a reflex — it costs parachutes. Parachutes are never bought or sold in this version of the app: there is no price, no pack and no purchase. You earn them only by focusing, and you spend them only by leaving a session early.
+        Parachutes are your emergency exits. Ending a focus session early is a deliberate choice, not a reflex — it costs parachutes. Parachutes are never bought or sold in this version of the app: there is no price, no pack and no purchase. A new install starts with 2 on board so the first long session already works; after that you earn them only by focusing, and you spend them only by leaving a session early.
 
         HOW TO EARN THEM
         1. Focus at least 30 minutes in one session. A day counts when you finish a single session with at least 30 minutes of actual focus time. Shorter sessions do not count, and two 15-minute sessions do not add up to one qualifying day.

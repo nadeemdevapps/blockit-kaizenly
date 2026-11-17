@@ -313,3 +313,12 @@ ourselves, so a future parity pass does not delete it for "having no source refe
 blockit's own model (one parachute, session gone) is unchanged wherever the sheet does not apply.
 
 Full design, rationale, edge cases and file map: [`../SESSION_BREAK_FEATURE.md`](../SESSION_BREAK_FEATURE.md).
+
+### 14.2 Parachute starter grant
+
+| Rule | Value |
+|---|---|
+| Fresh install | **2** parachutes on board (`Prefs.DEFAULT_PARACHUTES = 2`) |
+| Why | a session over 3 h needs 1 on board and a +15 hold needs 1 on board; blockit granted 1 default parachute only when an e-mail was set, and Kaizenly has no account |
+| Written once | the grant is stored on the first read of `parachute_count`, so it cannot be collected twice; afterwards the normal signed earn/spend rules apply (0..99) |
+| Copy | `parachuteHelpDocument` and the "What parachutes are" section of the in-app help state the starter grant (`ParachuteHelpDocTest` guards the line) |

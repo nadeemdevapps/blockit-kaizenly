@@ -32,6 +32,7 @@ class ParachuteHelpDocTest {
         assertTrue(doc.contains("4-parachute milestone bonus"))
         assertTrue(doc.contains("5-parachute milestone bonus"))
         assertTrue(doc.contains("99 parachutes"))
+        assertTrue(doc.contains("new install starts with 2 on board"))
         assertTrue(doc.contains("minimum 2"))
         assertTrue(doc.contains("31–60 minutes left costs 2"))
         assertTrue(doc.contains("Tower reserve block saves your Tower streak"))

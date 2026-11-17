@@ -27,8 +27,8 @@ android {
         // CI passes -PkaizenlyVersionCode/-PkaizenlyVersionName for a
         // monotonic versionCode (10000 + release counter); local builds
         // keep the defaults below.
-        versionCode = providers.gradleProperty("kaizenlyVersionCode").orNull?.toIntOrNull() ?: 1
-        versionName = providers.gradleProperty("kaizenlyVersionName").orNull ?: "1.0.0"
+        versionCode = providers.gradleProperty("kaizenlyVersionCode").orNull?.toIntOrNull() ?: 10014
+        versionName = providers.gradleProperty("kaizenlyVersionName").orNull ?: "1.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

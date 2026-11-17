@@ -176,9 +176,17 @@ class Prefs private constructor(context: Context) {
 
     // ---------------------------------------------------------------- parachutes
 
+    /**
+     * A brand-new install starts with [DEFAULT_PARACHUTES] on board so the very
+     * first run can already cover a long session: a session over 3 hours needs
+     * one parachute, and holding +15 for a second hour needs one on board too.
+     * The starter grant is written once, on the first read, so it cannot be
+     * collected twice; from then on the balance is earned (see [ParachuteStreak])
+     * and spent.
+     */
     var parachutes: Int
         get() {
-            val count = sp.getInt(K_PARACHUTE_COUNT, 0)
+            val count = sp.getInt(K_PARACHUTE_COUNT, DEFAULT_PARACHUTES)
             val sig = sp.getString(K_PARACHUTE_SIG, null) ?: return count.also { writeParachutes(it) }
             return if (ParachuteSigner.verifyParachutes(count, sig)) count else 0.also { writeParachutes(0) }
         }
@@ -445,6 +453,14 @@ class Prefs private constructor(context: Context) {
         const val SETTINGS_PASS_MS = 60_000L
         const val FREE_MAX_MINUTES = 180
         const val PREMIUM_MAX_MINUTES = 720
+
+        /**
+         * Parachutes a fresh install starts with. One is enough to unlock a
+         * session longer than 3 hours; two leave a spare on board so a second
+         * long session (or a +15 hold) does not need a session to be finished
+         * first.
+         */
+        const val DEFAULT_PARACHUTES = 2
 
         private const val K_ONBOARDING = "onboarding_done"
         private const val K_NAME = "display_name"

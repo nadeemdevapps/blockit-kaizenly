@@ -203,7 +203,8 @@ fun ParachuteHelpScreen(
                     body = "Parachutes are your emergency exits. Ending a focus session early " +
                         "is a deliberate choice, not a reflex — it costs parachutes. They " +
                         "are never bought or sold in this version: no price, no pack, no " +
-                        "purchase. You earn them only by focusing."
+                        "purchase. A new install starts with 2 on board, and after that you " +
+                        "earn them by focusing."
                 )
 
                 DocSection(
