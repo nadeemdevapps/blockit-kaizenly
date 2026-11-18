@@ -151,7 +151,9 @@ fun TowerScreen(
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
 
-    var data by remember { mutableStateOf(TowerData()) }
+    // Seed with the morph streak so the opening frame (and the century-gift
+    // shower) never flashes a misleading empty "0" while the 366 days load.
+    var data by remember { mutableStateOf(TowerData(streak = morphStreak)) }
     var showHelp by remember { mutableStateOf(false) }
     var showReserves by remember { mutableStateOf(false) }
     var selectedDay by remember { mutableStateOf<TowerDay?>(null) }
