@@ -144,6 +144,7 @@ object BackupManager {
         p.put("parachuteStreak", prefs.parachuteStreakStored)
         p.put("parachuteStreakLastDay", prefs.parachuteStreakLastDay)
         p.put("parachuteStreakSig", prefs.parachuteStreakSignature())
+        p.put("hundredGiftGiven", prefs.hundredGiftGiven)
 
         // Settings.
         p.put("themeMode", prefs.themeMode)
@@ -242,6 +243,11 @@ object BackupManager {
                     p.optString("parachuteStreakSig", null)
                 )
                 prefs.importParachuteStreak(streak, lastDay)
+            }
+            // One-time century gift: an older backup with no key keeps the
+            // current flag, so re-importing can never mint the gift twice.
+            if (p.has("hundredGiftGiven")) {
+                prefs.hundredGiftGiven = p.optBoolean("hundredGiftGiven", false)
             }
 
             prefs.themeMode = p.optInt("themeMode", prefs.themeMode)

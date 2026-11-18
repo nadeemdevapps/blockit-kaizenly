@@ -111,6 +111,20 @@ class ParachuteStreakTest {
     }
 
     @Test
+    fun balanceIsCappedAt120WithValidSignature() {
+        assertEquals(120, MAX_PARACHUTES)
+        val sig = ParachuteSigner.signParachutes(150)
+        assertEquals(120, resolveImportedParachutes(150, sig))
+        assertEquals(118, resolveImportedParachutes(118, ParachuteSigner.signParachutes(118)))
+    }
+
+    @Test
+    fun centuryGiftIsConstantTen() {
+        assertEquals(10, HUNDRED_DAY_GIFT)
+        assertEquals(100, HUNDRED_DAY_STREAK)
+    }
+
+    @Test
     fun tamperedBackupCountResetsToZero() {
         // A signature made for 7 does not cover an edited 99.
         val sig = ParachuteSigner.signParachutes(7)

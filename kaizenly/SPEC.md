@@ -353,3 +353,20 @@ block-screen re-show is the safety net, and blockit's trigger has several hard-t
 block silently failed after they switched accessibility off mid-session, add the simplest version
 later — one non-ongoing notification that opens the accessibility settings — without reproducing
 blockit's exact thresholds.
+
+### 14.5 Century gift and the 120-parachute cap
+
+User decision 2026-11-18. Two changes to the parachute economy (one constant backs each, so
+no entry point can drift):
+
+| Item | Value / source |
+|---|---|
+| Balance ceiling | `MAX_PARACHUTES = 120` (was 99). Used by `Prefs.parachutes` setter and `resolveImportedParachutes`, so on-device awards and signed backup imports agree. |
+| Century gift | `HUNDRED_DAY_STREAK = 100`, `HUNDRED_DAY_GIFT = 10`. On first opening a Tower of ≥ 100 days, `Prefs.grantHundredDayGift` sets the one-time `hundred_gift_given` flag and credits 10 parachutes; `TowerScreen` then shows original Kaizenly rain + a short "100 DAYS / +10 parachutes" banner (blockit grants only +1 and delays its rain 900 ms — same delay kept here). |
+| Anti re-mint | `hundred_gift_given` is exported/imported by `BackupManager`, so re-importing an old backup cannot collect the gift twice. A backup with no such key keeps the current flag. |
+| Help text | `parachuteHelpDocument` states the gift and the 120 cap; `ParachuteHelpDocTest` and `ParachuteStreakTest` guard both numbers. |
+
+The continuous parachute streak itself is unchanged: ≥ 30 min of actual focus in one session
+qualifies one calendar day; days 3–9 pay 2/day, day 10 pays 6, days 11–19 pay 1/day, day 20 pays
+6, day 21+ pays 1/day with **no streak-day limit**; a missed day resets it to 0 even when a Tower
+reserve saves the Tower. This counter is separate from the Tower streak used for the century gift.

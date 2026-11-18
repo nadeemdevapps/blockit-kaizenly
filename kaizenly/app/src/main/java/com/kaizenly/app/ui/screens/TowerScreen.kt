@@ -1,6 +1,9 @@
 package com.kaizenly.app.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -33,12 +36,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,6 +89,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 data class TowerData(
@@ -131,6 +137,7 @@ fun TowerScreen(
     morphStreak: Int,
     onTargetPillBounds: (Rect) -> Unit,
     onBack: () -> Unit,
+    onGiftGranted: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     if (!visible) return
@@ -150,6 +157,10 @@ fun TowerScreen(
     var selectedDay by remember { mutableStateOf<TowerDay?>(null) }
     var bestDayScrollOffset by remember { mutableIntStateOf(0) }
     var targetPillBounds by remember { mutableStateOf<Rect?>(null) }
+    var giftAwarded by remember { mutableIntStateOf(0) }
+    var showGift by remember { mutableStateOf(false) }
+    val rainAnim = remember { Animatable(0f) }
+    val rain by snapshotFlow { rainAnim.value }.collectAsState(initial = 0f)
 
     LaunchedEffect(visible) {
         if (!visible) return@LaunchedEffect
@@ -233,6 +244,20 @@ fun TowerScreen(
             streakDates.removeAt(0)
         }
         val currentStreak = streakDates.size
+
+        // Kaizenly's one-time century gift: a 100-day Tower gets +10 parachutes,
+        // a short original rain shower and a banner. The flag is backed up, so
+        // importing an old file cannot collect it twice (2026-11-18).
+        val gift = prefs.grantHundredDayGift(currentStreak)
+        if (gift > 0) {
+            giftAwarded = gift
+            showGift = true
+            onGiftGranted()
+            delay(900)
+            rainAnim.animateTo(1f, tween(2600, easing = LinearEasing))
+            rainAnim.snapTo(0f)
+            showGift = false
+        }
 
         val towerDays = streakDates.mapIndexed { index, day ->
             val daySessions = dayGroups[day].orEmpty()
@@ -704,6 +729,53 @@ fun TowerScreen(
                         fontWeight = FontWeight.Bold,
                         color = c.creamVariant
                     )
+                }
+            }
+
+            // 100-day gift celebration — original Kaizenly art: a light rain
+            // shower over the Tower plus a short banner. Purely visual; the
+            // parachutes were already granted when the Tower data loaded.
+            if (showGift) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val w = size.width
+                        val h = size.height
+                        for (i in 0 until 72) {
+                            val seed = ((i * 47) % 101) / 101f
+                            val x = ((seed * 1.3f + 0.1f) % 1f) * w
+                            val speed = 0.55f + (((i * 13) % 9) / 20f)
+                            val y = ((rain * speed + seed) % 1f) * h
+                            val len = 14f + ((i * 7) % 10).toFloat()
+                            drawLine(
+                                color = c.cream.copy(alpha = 0.32f * (0.35f + 0.65f * rain)),
+                                start = Offset(x, y),
+                                end = Offset(x - 5f, y + len),
+                                strokeWidth = 1.4f
+                            )
+                        }
+                    }
+                    Column(
+                        Modifier
+                            .graphicsLayer { alpha = (1f - rain * 0.75f).coerceIn(0f, 1f) }
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(c.surfaceVariant.copy(alpha = 0.94f))
+                            .padding(horizontal = 28.dp, vertical = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "100 DAYS",
+                            color = c.accent,
+                            fontSize = 30.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "+$giftAwarded parachutes",
+                            color = c.cream,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
 

@@ -23,6 +23,15 @@ import javax.crypto.spec.SecretKeySpec
 /** Actual focus seconds in a single session that make a day qualify. */
 const val PARACHUTE_QUALIFYING_SECONDS = 1800L
 
+/** Hard ceiling on the balance (user decision 2026-11-18: was 99). */
+const val MAX_PARACHUTES = 120
+
+/** One-time gift for reaching a 100-day tower (user decision 2026-11-18). */
+const val HUNDRED_DAY_GIFT = 10
+
+/** Streak length that unlocks the one-time century gift. */
+const val HUNDRED_DAY_STREAK = 100
+
 /**
  * Parachutes granted for reaching streak day [streak] (the award for that
  * single day, not the running total).
@@ -135,7 +144,9 @@ object ParachuteSigner {
  * handled by the caller, which keeps the current balance.
  */
 fun resolveImportedParachutes(count: Int, sig: String?): Int =
-    if (sig != null && ParachuteSigner.verifyParachutes(count, sig)) count.coerceIn(0, 99) else 0
+    if (sig != null && ParachuteSigner.verifyParachutes(count, sig)) {
+        count.coerceIn(0, MAX_PARACHUTES)
+    } else 0
 
 /** Same fail-closed resolution for the parachute streak counter. */
 fun resolveImportedStreak(streak: Int, lastDay: String, sig: String?): Pair<Int, String> =
@@ -168,7 +179,8 @@ fun parachuteHelpDocument(streak: Int, balance: Int): String {
         4. After day 10, every qualifying day earns 1 parachute. Day 20 adds a 5-parachute milestone bonus.
         5. Total earned by that streak day: $totals.
         6. Miss a day and the streak starts over from zero. One day without a 30-minute session resets the counter to 0 — even if a Tower reserve block saves your Tower streak. The Tower and this streak are separate: a reserve block protects the Tower, never this streak.
-        7. The most you can hold is 99 parachutes.
+        7. Reach a 100-day Tower and you get a one-time gift of $HUNDRED_DAY_GIFT parachutes (with a little rain on the Tower).
+        8. The most you can hold is $MAX_PARACHUTES parachutes.
 
         HOW TO SPEND THEM
         - Take a 30-minute break during a session: 1 parachute. The clock freezes and the block comes back by itself.

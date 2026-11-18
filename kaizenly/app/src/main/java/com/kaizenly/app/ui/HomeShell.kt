@@ -401,7 +401,8 @@ fun HomeShell(
         morphSourceBounds = streakBadgeBounds,
         morphStreak = streak,
         onTargetPillBounds = { towerPillBounds = it },
-        onBack = { closingTower = true }
+        onBack = { closingTower = true },
+        onGiftGranted = onRevision
     )
 }
 }

@@ -191,7 +191,7 @@ class Prefs private constructor(context: Context) {
             return if (ParachuteSigner.verifyParachutes(count, sig)) count else 0.also { writeParachutes(0) }
         }
         set(value) {
-            val safe = value.coerceIn(0, 99)
+            val safe = value.coerceIn(0, MAX_PARACHUTES)
             writeParachutes(safe)
         }
 
@@ -211,6 +211,22 @@ class Prefs private constructor(context: Context) {
 
     /** Current signature, for backup export. */
     fun parachuteSignature(): String = ParachuteSigner.signParachutes(parachutes)
+
+    /**
+     * One-time century gift. Set when a 100-day Tower is first opened; the flag
+     * travels in backups so importing an old file cannot mint the gift again.
+     */
+    var hundredGiftGiven: Boolean
+        get() = sp.getBoolean(K_HUNDRED_GIFT_GIVEN, false)
+        set(value) = sp.edit().putBoolean(K_HUNDRED_GIFT_GIVEN, value).apply()
+
+    /** Grants [HUNDRED_DAY_GIFT] once for a Tower of [towerStreak] days or more. */
+    fun grantHundredDayGift(towerStreak: Int): Int {
+        if (towerStreak < HUNDRED_DAY_STREAK || hundredGiftGiven) return 0
+        hundredGiftGiven = true
+        parachutes = parachutes + HUNDRED_DAY_GIFT
+        return HUNDRED_DAY_GIFT
+    }
 
     // ------------------------------------------------- parachute streak (free rewards)
 
@@ -493,6 +509,7 @@ class Prefs private constructor(context: Context) {
         private const val K_PARACHUTE_STREAK = "parachute_streak"
         private const val K_PARACHUTE_STREAK_DAY = "parachute_streak_day"
         private const val K_PARACHUTE_STREAK_SIG = "parachute_streak_sig"
+        private const val K_HUNDRED_GIFT_GIVEN = "hundred_gift_given"
         private const val K_DND = "dnd_during_session"
         private const val K_DND_PREV = "dnd_previous_filter"
         private const val K_HAPTICS = "haptics"
