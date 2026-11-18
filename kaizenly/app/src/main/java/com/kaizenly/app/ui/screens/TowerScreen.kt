@@ -74,6 +74,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kaizenly.app.R
+import com.kaizenly.app.core.CenturyCelebration
+import com.kaizenly.app.core.HUNDRED_DAY_STREAK
 import com.kaizenly.app.core.Prefs
 import com.kaizenly.app.core.TimeUtils
 import com.kaizenly.app.data.SessionRepository
@@ -159,7 +161,7 @@ fun TowerScreen(
     var selectedDay by remember { mutableStateOf<TowerDay?>(null) }
     var bestDayScrollOffset by remember { mutableIntStateOf(0) }
     var targetPillBounds by remember { mutableStateOf<Rect?>(null) }
-    var giftAwarded by remember { mutableIntStateOf(0) }
+    var celebration by remember { mutableStateOf<CenturyCelebration?>(null) }
     var showGift by remember { mutableStateOf(false) }
     val rainAnim = remember { Animatable(0f) }
     val rain by snapshotFlow { rainAnim.value }.collectAsState(initial = 0f)
@@ -247,16 +249,17 @@ fun TowerScreen(
         }
         val currentStreak = streakDates.size
 
-        // Kaizenly's one-time century gift: a 100-day Tower gets +10 parachutes,
-        // a short original rain shower and a banner. The flag is backed up, so
-        // importing an old file cannot collect it twice (2026-11-18).
-        val gift = prefs.grantHundredDayGift(currentStreak)
-        if (gift > 0) {
-            giftAwarded = gift
+        // Century milestones: the 100-day Tower pays +10 once; 200/300 are
+        // decoration only (rain + banner). Stored as a milestone number so a
+        // re-import cannot replay a celebration (2026-11-18).
+        val event = prefs.celebrateCentury(currentStreak)
+        if (event != null) {
+            celebration = event
             showGift = true
             onGiftGranted()
             delay(900)
-            rainAnim.animateTo(1f, tween(2600, easing = LinearEasing))
+            val showerMs = 2600 + (event.milestone / HUNDRED_DAY_STREAK - 1) * 400L
+            rainAnim.animateTo(1f, tween(showerMs.toInt(), easing = LinearEasing))
             rainAnim.snapTo(0f)
             showGift = false
         }
@@ -734,15 +737,20 @@ fun TowerScreen(
                 }
             }
 
-            // 100-day gift celebration — original Kaizenly art: a light rain
-            // shower over the Tower plus a short banner. Purely visual; the
-            // parachutes were already granted when the Tower data loaded.
+            // Century celebration — original Kaizenly art: a light rain shower
+            // over the Tower plus a short banner. The 100-day milestone also
+            // grants +10 parachutes (already credited when data loaded); later
+            // centuries are decoration only.
             if (showGift) {
+                val miles = celebration?.milestone ?: HUNDRED_DAY_STREAK
+                val coins = celebration?.parachutes ?: 0
+                val century = miles / HUNDRED_DAY_STREAK
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Canvas(Modifier.fillMaxSize()) {
                         val w = size.width
                         val h = size.height
-                        for (i in 0 until 72) {
+                        val drops = 60 + century * 12
+                        for (i in 0 until drops) {
                             val seed = ((i * 47) % 101) / 101f
                             val x = ((seed * 1.3f + 0.1f) % 1f) * w
                             val speed = 0.55f + (((i * 13) % 9) / 20f)
@@ -765,14 +773,14 @@ fun TowerScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "100 DAYS",
+                            text = "$miles DAYS",
                             color = c.accent,
                             fontSize = 30.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = "+$giftAwarded parachutes",
+                            text = if (coins > 0) "+$coins parachutes" else "Another century complete",
                             color = c.cream,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold

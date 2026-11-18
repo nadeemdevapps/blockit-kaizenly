@@ -125,6 +125,18 @@ class ParachuteStreakTest {
     }
 
     @Test
+    fun onlyTheFirstCenturyPaysParachutes() {
+        assertEquals(0, centuryMilestoneFor(99))
+        assertEquals(100, centuryMilestoneFor(100))
+        assertEquals(100, centuryMilestoneFor(199))
+        assertEquals(200, centuryMilestoneFor(200))
+        assertEquals(300, centuryMilestoneFor(366))
+        assertEquals(10, parachuteGiftForMilestone(100))
+        assertEquals(0, parachuteGiftForMilestone(200))
+        assertEquals(0, parachuteGiftForMilestone(300))
+    }
+
+    @Test
     fun tamperedBackupCountResetsToZero() {
         // A signature made for 7 does not cover an edited 99.
         val sig = ParachuteSigner.signParachutes(7)

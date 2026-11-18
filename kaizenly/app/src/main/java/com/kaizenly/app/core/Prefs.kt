@@ -213,19 +213,34 @@ class Prefs private constructor(context: Context) {
     fun parachuteSignature(): String = ParachuteSigner.signParachutes(parachutes)
 
     /**
-     * One-time century gift. Set when a 100-day Tower is first opened; the flag
-     * travels in backups so importing an old file cannot mint the gift again.
+     * Highest century already celebrated (0, 100, 200 …). The old boolean
+     * `hundred_gift_given` is migrated to 100 on first read so the +10 gift
+     * cannot be collected twice after an update.
      */
-    var hundredGiftGiven: Boolean
-        get() = sp.getBoolean(K_HUNDRED_GIFT_GIVEN, false)
-        set(value) = sp.edit().putBoolean(K_HUNDRED_GIFT_GIVEN, value).apply()
+    var centuryMilestone: Int
+        get() {
+            val stored = sp.getInt(K_CENTURY_MILESTONE, -1)
+            if (stored >= 0) return stored
+            val migrated = if (sp.getBoolean(K_HUNDRED_GIFT_GIVEN, false)) {
+                HUNDRED_DAY_STREAK
+            } else 0
+            sp.edit().putInt(K_CENTURY_MILESTONE, migrated).apply()
+            return migrated
+        }
+        set(value) = sp.edit().putInt(K_CENTURY_MILESTONE, value.coerceAtLeast(0)).apply()
 
-    /** Grants [HUNDRED_DAY_GIFT] once for a Tower of [towerStreak] days or more. */
-    fun grantHundredDayGift(towerStreak: Int): Int {
-        if (towerStreak < HUNDRED_DAY_STREAK || hundredGiftGiven) return 0
-        hundredGiftGiven = true
-        parachutes = parachutes + HUNDRED_DAY_GIFT
-        return HUNDRED_DAY_GIFT
+    /**
+     * Celebrate the next complete century in [towerStreak]. Only the 100-day
+     * milestone pays [HUNDRED_DAY_GIFT]; 200/300 are decoration only. Returns
+     * null when this century was already celebrated.
+     */
+    fun celebrateCentury(towerStreak: Int): CenturyCelebration? {
+        val milestone = centuryMilestoneFor(towerStreak)
+        if (milestone < HUNDRED_DAY_STREAK || milestone <= centuryMilestone) return null
+        centuryMilestone = milestone
+        val gift = parachuteGiftForMilestone(milestone)
+        if (gift > 0) parachutes = parachutes + gift
+        return CenturyCelebration(milestone, gift)
     }
 
     // ------------------------------------------------- parachute streak (free rewards)
@@ -510,6 +525,7 @@ class Prefs private constructor(context: Context) {
         private const val K_PARACHUTE_STREAK_DAY = "parachute_streak_day"
         private const val K_PARACHUTE_STREAK_SIG = "parachute_streak_sig"
         private const val K_HUNDRED_GIFT_GIVEN = "hundred_gift_given"
+        private const val K_CENTURY_MILESTONE = "century_milestone"
         private const val K_DND = "dnd_during_session"
         private const val K_DND_PREV = "dnd_previous_filter"
         private const val K_HAPTICS = "haptics"

@@ -144,7 +144,9 @@ object BackupManager {
         p.put("parachuteStreak", prefs.parachuteStreakStored)
         p.put("parachuteStreakLastDay", prefs.parachuteStreakLastDay)
         p.put("parachuteStreakSig", prefs.parachuteStreakSignature())
-        p.put("hundredGiftGiven", prefs.hundredGiftGiven)
+        p.put("centuryMilestone", prefs.centuryMilestone)
+        // Kept for readers of the older schema; the number above is authoritative.
+        p.put("hundredGiftGiven", prefs.centuryMilestone >= HUNDRED_DAY_STREAK)
 
         // Settings.
         p.put("themeMode", prefs.themeMode)
@@ -244,10 +246,13 @@ object BackupManager {
                 )
                 prefs.importParachuteStreak(streak, lastDay)
             }
-            // One-time century gift: an older backup with no key keeps the
-            // current flag, so re-importing can never mint the gift twice.
-            if (p.has("hundredGiftGiven")) {
-                prefs.hundredGiftGiven = p.optBoolean("hundredGiftGiven", false)
+            // Century milestones travel in backups so a re-import cannot replay
+            // a celebration or re-mint the +10 gift. Old boolean-only backups
+            // migrate: true means the 100-day gift was already collected.
+            if (p.has("centuryMilestone")) {
+                prefs.centuryMilestone = p.optInt("centuryMilestone", 0)
+            } else if (p.has("hundredGiftGiven") && p.optBoolean("hundredGiftGiven", false)) {
+                prefs.centuryMilestone = HUNDRED_DAY_STREAK
             }
 
             prefs.themeMode = p.optInt("themeMode", prefs.themeMode)

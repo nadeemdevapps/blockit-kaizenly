@@ -362,8 +362,9 @@ no entry point can drift):
 | Item | Value / source |
 |---|---|
 | Balance ceiling | `MAX_PARACHUTES = 120` (was 99). Used by `Prefs.parachutes` setter and `resolveImportedParachutes`, so on-device awards and signed backup imports agree. |
-| Century gift | `HUNDRED_DAY_STREAK = 100`, `HUNDRED_DAY_GIFT = 10`. On first opening a Tower of ≥ 100 days, `Prefs.grantHundredDayGift` sets the one-time `hundred_gift_given` flag and credits 10 parachutes; `TowerScreen` then shows original Kaizenly rain + a short "100 DAYS / +10 parachutes" banner (blockit grants only +1 and delays its rain 900 ms — same delay kept here). |
-| Anti re-mint | `hundred_gift_given` is exported/imported by `BackupManager`, so re-importing an old backup cannot collect the gift twice. A backup with no such key keeps the current flag. |
+| Century gift | `HUNDRED_DAY_STREAK = 100`, `HUNDRED_DAY_GIFT = 10`. Only the **first** century pays: `Prefs.celebrateCentury` credits 10 parachutes once and `TowerScreen` shows original Kaizenly rain + a "100 DAYS / +10 parachutes" banner (blockit grants only +1; the 900 ms rain delay is kept). |
+| Later centuries | `centuryMilestoneFor(streak)` = 100/200/300 … `parachuteGiftForMilestone` returns 10 only for 100, 0 afterwards. At 200/300 the screen shows a **bigger rain shower + "200/300 DAYS / Another century complete"** banner and pays **no parachutes** — the daily streak rewards have already hit the 120 cap by then, so coins would be invisible. |
+| Anti re-mint | `centuryMilestone` (highest celebrated century, 0/100/200 …) is exported/imported by `BackupManager`, so a re-import cannot replay a celebration or re-mint the gift. The old boolean `hundred_gift_given` is migrated to 100 on first read and is still exported for older readers. |
 | Help text | `parachuteHelpDocument` states the gift and the 120 cap; `ParachuteHelpDocTest` and `ParachuteStreakTest` guard both numbers. |
 
 The continuous parachute streak itself is unchanged: ≥ 30 min of actual focus in one session

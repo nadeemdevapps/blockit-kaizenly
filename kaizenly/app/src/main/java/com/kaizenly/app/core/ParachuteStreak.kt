@@ -32,6 +32,17 @@ const val HUNDRED_DAY_GIFT = 10
 /** Streak length that unlocks the one-time century gift. */
 const val HUNDRED_DAY_STREAK = 100
 
+/** A century milestone that was just celebrated: banner text + coins (if any). */
+data class CenturyCelebration(val milestone: Int, val parachutes: Int)
+
+/** Highest complete century in [streak] (0, 100, 200, 300 …). */
+fun centuryMilestoneFor(streak: Int): Int =
+    (maxOf(0, streak) / HUNDRED_DAY_STREAK) * HUNDRED_DAY_STREAK
+
+/** Only the FIRST century pays; later centuries are decoration only. */
+fun parachuteGiftForMilestone(milestone: Int): Int =
+    if (milestone == HUNDRED_DAY_STREAK) HUNDRED_DAY_GIFT else 0
+
 /**
  * Parachutes granted for reaching streak day [streak] (the award for that
  * single day, not the running total).
@@ -179,7 +190,7 @@ fun parachuteHelpDocument(streak: Int, balance: Int): String {
         4. After day 10, every qualifying day earns 1 parachute. Day 20 adds a 5-parachute milestone bonus.
         5. Total earned by that streak day: $totals.
         6. Miss a day and the streak starts over from zero. One day without a 30-minute session resets the counter to 0 — even if a Tower reserve block saves your Tower streak. The Tower and this streak are separate: a reserve block protects the Tower, never this streak.
-        7. Reach a 100-day Tower and you get a one-time gift of $HUNDRED_DAY_GIFT parachutes (with a little rain on the Tower).
+        7. Reach a 100-day Tower and you get a one-time gift of $HUNDRED_DAY_GIFT parachutes (with a little rain on the Tower). Every later century (200, 300 …) gets its own rain and banner, but no more parachutes.
         8. The most you can hold is $MAX_PARACHUTES parachutes.
 
         HOW TO SPEND THEM
