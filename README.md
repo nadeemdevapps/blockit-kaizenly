@@ -10,6 +10,14 @@ parachutes, so ending a session is a deliberate choice.
 routines, parachutes, do-not-disturb/silence, custom celebration cards and sessions up to
 900 minutes are all included.
 
+## Download
+
+**[Download the APK from GitHub Releases](https://github.com/nadeemdevapps/blockit-kaizenly/releases/latest)**
+— pick `kaizenly-release.apk`. Free, no account; Android may warn about installing
+outside the Play Store, which is normal for a direct APK.
+
+Website: https://nadeem-dev-apps.pages.dev/products/kaizenly/
+
 ## The story
 
 Kaizenly was rebuilt from scratch in Kotlin + Jetpack Compose after studying how the
